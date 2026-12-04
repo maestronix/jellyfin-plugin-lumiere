@@ -306,6 +306,10 @@
                         </div>
                         <div class="bp-badgeimgs">
                             <div class="bp-row-text"><b>Your own badge images</b><span>Upload a PNG for any badge to use it in place of the built-in one (transparent PNGs look best). Leave a slot empty to keep the built-in badge. Images you upload are your responsibility.</span></div>
+                            <div class="bp-row" style="padding-top:12px">
+                                <div class="bp-row-text"><b>Match my images to the badge style</b><span>Draws your images as white marks (chrome with Metallic) so they match the built-in badges. Works best with transparent PNGs; logos on a solid background use their light or dark parts.</span></div>
+                                <label class="bp-switch"><input type="checkbox" id="TintBadgeImages" /><i></i></label>
+                            </div>
                             <div class="bp-slots" id="bpSlots"></div>
                             <input type="file" id="bpSlotFile" accept="image/png,image/jpeg,image/webp" hidden />
                         </div>
@@ -347,7 +351,7 @@
                 var page = document.querySelector('#BetterPostersConfigPage');
                 var form = page.querySelector('#BetterPostersConfigForm');
                 var $ = function (id) { return page.querySelector('#' + id); };
-                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles'];
+                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles'];
                 var config = null, saved = '', poll = 0;
 
                 function radio(name) { var r = form.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }

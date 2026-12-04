@@ -279,6 +279,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public BadgeStyle BadgeStyle { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether uploaded badge images are drawn in the badge style's colour
+    /// (white, or chrome for Metallic) instead of their own colours.
+    /// </summary>
+    public bool TintBadgeImages { get; set; }
+
+    /// <summary>
     /// Gets or sets when the audio's channels (7.1, 5.1...) go next to the audio badge.
     /// </summary>
     public ChannelsMode ChannelBadges { get; set; }

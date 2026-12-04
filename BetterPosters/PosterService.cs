@@ -322,7 +322,7 @@ public sealed class PosterService : IDisposable
                     }
                 }
 
-                bytes = QualityBadgeRenderer.ApplyBadge(bytes, quality, untagged, cfg.BadgeStyle, LanguageLine.For(quality, cfg));
+                bytes = QualityBadgeRenderer.ApplyBadge(bytes, quality, untagged, cfg.BadgeStyle, LanguageLine.For(quality, cfg), cfg.TintBadgeImages);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -443,7 +443,7 @@ public sealed class PosterService : IDisposable
             var custom = QualityBadgeRenderer.BadgeKeys(quality).Select(k => BadgeImages.Stamp(k) is { } t ? k + "@" + t : null).Where(x => x is not null).ToList();
             if (custom.Count > 0)
             {
-                signature += "|img:" + string.Join(',', custom);
+                signature += "|img:" + string.Join(',', custom) + (config.TintBadgeImages ? "|tint" : string.Empty);
             }
         }
 

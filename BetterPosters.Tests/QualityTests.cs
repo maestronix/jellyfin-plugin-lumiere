@@ -357,6 +357,34 @@ public class QualityTests
             QualityBadgeRenderer.Draw(poster, q);
             poster.SaveAsJpeg(Path.Combine(outDir, "custom-badges.jpg"));
 
+            // matched to the style: white in Flat, chrome in Metallic
+            using (var white = new Image<Rgba32>(1000, 1500, new Rgba32(40, 60, 90)))
+            {
+                QualityBadgeRenderer.Draw(white, q, tintImages: true);
+                white.SaveAsJpeg(Path.Combine(outDir, "custom-badges-tint.jpg"));
+            }
+
+            using (var chrome = new Image<Rgba32>(1000, 1500, new Rgba32(40, 60, 90)))
+            {
+                QualityBadgeRenderer.Draw(chrome, q, style: BetterPosters.Configuration.BadgeStyle.Metallic, tintImages: true);
+                chrome.SaveAsJpeg(Path.Combine(outDir, "custom-badges-tint-metallic.jpg"));
+            }
+
+            // a logo on a solid white background (no transparency): its dark shape becomes the white mark
+            using (var solid = new Image<Rgba32>(300, 120, new Rgba32(255, 255, 255)))
+            {
+                solid.Mutate(c => c.Fill(new Rgba32(20, 20, 20), new SixLabors.ImageSharp.Drawing.EllipsePolygon(150, 60, 50)));
+                using var ms = new MemoryStream();
+                solid.SaveAsPng(ms);
+                Assert.Null(BetterPosters.BadgeImages.Save("imax", ms.ToArray()));
+            }
+
+            using (var solidPoster = new Image<Rgba32>(1000, 1500, new Rgba32(40, 60, 90)))
+            {
+                QualityBadgeRenderer.Draw(solidPoster, q, tintImages: true);
+                solidPoster.SaveAsJpeg(Path.Combine(outDir, "custom-badges-tint-solid.jpg"));
+            }
+
             BetterPosters.BadgeImages.Delete("imax");
             Assert.Null(BetterPosters.BadgeImages.Get("imax"));
         }

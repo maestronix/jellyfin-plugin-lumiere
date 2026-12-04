@@ -371,7 +371,7 @@ public sealed class StudioPosterBuilder
 
         if (quality is not null && config.EnableQualityTags && (quality.HasAnything || LanguageLine.For(quality, config) is not null))
         {
-            QualityBadgeRenderer.Draw(image, quality, below, config.BadgeStyle, LanguageLine.For(quality, config));
+            QualityBadgeRenderer.Draw(image, quality, below, config.BadgeStyle, LanguageLine.For(quality, config), config.TintBadgeImages);
         }
 
         using var output = new MemoryStream();

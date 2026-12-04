@@ -36,8 +36,9 @@ public static class QualityBadgeRenderer
     /// comparing the two finds the tag, so the badges sit just under it instead of on top of it.</param>
     /// <param name="style">How the badges look.</param>
     /// <param name="languages">The audio / subtitle language row under the badges, or null for none.</param>
+    /// <param name="tintImages">Draw uploaded badge images in the style's colour.</param>
     /// <returns>The poster as a JPEG with the badges on it.</returns>
-    public static byte[] ApplyBadge(byte[] posterBytes, QualityInfo quality, byte[]? untaggedBytes = null, BadgeStyle style = BadgeStyle.Flat, LanguageLine? languages = null)
+    public static byte[] ApplyBadge(byte[] posterBytes, QualityInfo quality, byte[]? untaggedBytes = null, BadgeStyle style = BadgeStyle.Flat, LanguageLine? languages = null, bool tintImages = false)
     {
         ArgumentNullException.ThrowIfNull(posterBytes);
         ArgumentNullException.ThrowIfNull(quality);
@@ -59,7 +60,7 @@ public static class QualityBadgeRenderer
                 }
             }
 
-            Draw(image, quality, below, style, languages);
+            Draw(image, quality, below, style, languages, tintImages);
         }
 
         using var output = new MemoryStream();
@@ -75,13 +76,14 @@ public static class QualityBadgeRenderer
     /// <param name="below">Keep the badges below this row (the bottom of a trend tag), 0 for none.</param>
     /// <param name="style">How the badges look.</param>
     /// <param name="languages">The audio / subtitle language row under the badges, or null for none.</param>
-    public static void Draw(Image<Rgba32> image, QualityInfo quality, int below = 0, BadgeStyle style = BadgeStyle.Flat, LanguageLine? languages = null)
+    /// <param name="tintImages">Draw uploaded badge images in the style's colour.</param>
+    public static void Draw(Image<Rgba32> image, QualityInfo quality, int below = 0, BadgeStyle style = BadgeStyle.Flat, LanguageLine? languages = null, bool tintImages = false)
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(quality);
 
         var s = image.Width / DesignWidth;
-        var parts = BuildParts(quality, s, image, style);
+        var parts = BuildParts(quality, s, image, style, tintImages);
         if (parts.Count == 0)
         {
             if (languages is not null)
@@ -106,7 +108,7 @@ public static class QualityBadgeRenderer
         {
             var k = maxWidth / total;
             s *= k;
-            parts = BuildParts(quality, s, image, style);
+            parts = BuildParts(quality, s, image, style, tintImages);
             gap = 9 * s;
             total = -gap;
             foreach (var p in parts)
@@ -632,10 +634,9 @@ public static class QualityBadgeRenderer
     };
 
     // an uploaded image for this badge, if there is one
-    private static Part? Custom(string? key, float s) => key is not null && BadgeImages.Get(key) is { } img ? new ImagePart(img, s) : null;
-
-    private static List<Part> BuildParts(QualityInfo q, float s, Image<Rgba32> poster, BadgeStyle style)
+    private static List<Part> BuildParts(QualityInfo q, float s, Image<Rgba32> poster, BadgeStyle style, bool tint)
     {
+        Part? Custom(string? key, float k) => key is not null && BadgeImages.Get(key) is { } img ? new ImagePart(img, k, tint ? style : null) : null;
         var parts = new List<Part>();
         var visionImage = q.DolbyVision ? Custom("dolbyvision", s) : null;
         var dolbyAudioImage = Custom(DolbyAudioKey(q.DolbyAudio), s);
@@ -1020,15 +1021,18 @@ public static class QualityBadgeRenderer
             => DrawText(ctx, _text, _font, _tracking, x, centerY, ink);
     }
 
-    // an uploaded badge image, as tall as the chips (wide ones capped), centred on the row
+    // an uploaded badge image, as tall as the chips (wide ones capped), centred on the row; with a tint, drawn as
+    // a white (or chrome, for Metallic) mark in the shape of the logo
     private sealed class ImagePart : Part
     {
         private readonly Image<Rgba32> _image;
         private readonly float _h;
+        private readonly BadgeStyle? _tint;
 
-        public ImagePart(Image<Rgba32> image, float s)
+        public ImagePart(Image<Rgba32> image, float s, BadgeStyle? tint = null)
         {
             _image = image;
+            _tint = tint;
             _h = 14.8f * s;
             Width = _h * image.Width / Math.Max(1, image.Height);
             if (Width > 70 * s)
@@ -1043,7 +1047,91 @@ public static class QualityBadgeRenderer
             var w = Math.Max(1, (int)Math.Round(Width));
             var h = Math.Max(1, (int)Math.Round(_h));
             using var scaled = _image.Clone(c => c.Resize(w, h, KnownResamplers.Lanczos3));
+            if (_tint is { } style)
+            {
+                Tint(scaled, style);
+            }
+
             ctx.DrawImage(scaled, new Point((int)Math.Round(x), (int)Math.Round(centerY - (h / 2f))), 1f);
+        }
+
+        // the logo's shape becomes the alpha: its own transparency when it has some, otherwise its light (on a
+        // dark background) or dark (on a light background) parts; then it's filled with the style's colour
+        internal static void Tint(Image<Rgba32> img, BadgeStyle style)
+        {
+            int transparent = 0, total = img.Width * img.Height;
+            img.ProcessPixelRows(rows =>
+            {
+                for (var y = 0; y < rows.Height; y++)
+                {
+                    foreach (var p in rows.GetRowSpan(y))
+                    {
+                        if (p.A < 245)
+                        {
+                            transparent++;
+                        }
+                    }
+                }
+            });
+
+            static float Lum(Rgba32 p) => ((0.2126f * p.R) + (0.7152f * p.G) + (0.0722f * p.B)) / 255f;
+            var useAlpha = transparent > total * 0.02;
+            var darkBackground = (Lum(img[0, 0]) + Lum(img[img.Width - 1, 0]) + Lum(img[0, img.Height - 1]) + Lum(img[img.Width - 1, img.Height - 1])) / 4f < 0.5f;
+
+            // the shape's strength per pixel, stretched so the background is fully clear and the logo fully solid
+            var shape = new float[total];
+            float lo = 1, hi = 0;
+            img.ProcessPixelRows(rows =>
+            {
+                for (var y = 0; y < rows.Height; y++)
+                {
+                    var row = rows.GetRowSpan(y);
+                    for (var x = 0; x < row.Length; x++)
+                    {
+                        var v = useAlpha ? row[x].A / 255f : darkBackground ? Lum(row[x]) : 1f - Lum(row[x]);
+                        shape[(y * row.Length) + x] = v;
+                        lo = Math.Min(lo, v);
+                        hi = Math.Max(hi, v);
+                    }
+                }
+            });
+            if (useAlpha)
+            {
+                lo = 0;
+            }
+
+            var range = Math.Max(0.05f, hi - lo);
+            var h = img.Height;
+            img.ProcessPixelRows(rows =>
+            {
+                for (var y = 0; y < rows.Height; y++)
+                {
+                    // Metallic: the same bright-dark-bright band as the chrome marks, top to bottom
+                    var t = h <= 1 ? 0 : (float)y / (h - 1);
+                    var c = style == BadgeStyle.Metallic ? Chrome(t) : 255f;
+                    var row = rows.GetRowSpan(y);
+                    for (var x = 0; x < row.Length; x++)
+                    {
+                        var a = Math.Clamp((shape[(y * row.Length) + x] - lo) / range, 0f, 1f);
+                        row[x] = new Rgba32((byte)c, (byte)c, (byte)Math.Min(255, c + 4), (byte)(a * 255));
+                    }
+                }
+            });
+        }
+
+        private static float Chrome(float t)
+        {
+            (float At, float V)[] stops = [(0f, 255), (0.4f, 223), (0.5f, 122), (0.7f, 198), (1f, 246)];
+            for (var i = 1; i < stops.Length; i++)
+            {
+                if (t <= stops[i].At)
+                {
+                    var k = (t - stops[i - 1].At) / (stops[i].At - stops[i - 1].At);
+                    return stops[i - 1].V + ((stops[i].V - stops[i - 1].V) * k);
+                }
+            }
+
+            return 246;
         }
     }
 
