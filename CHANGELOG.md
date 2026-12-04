@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.62] - 2026-12-04
+
 ### Added
 - **Your own badge images**: under Badges, upload a PNG for any badge (each resolution, HDR / HDR10+ / HLG, Dolby Vision, Atmos, TrueHD, Digital+, Digital, DTS:X, DTS-HD MA, DTS, IMAX, 3D) and it's used in place of the built-in one. Transparent margins are trimmed so everything lines up, and replacing an image redoes only the posters that use it. Empty slots keep the built-in badges.
 

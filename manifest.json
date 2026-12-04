@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/ushereats/jellyfin-plugin-lumiere/main/Assets/Catalog.png",
         "versions": [
             {
+                "version": "1.1.62.0",
+                "changelog": "\n### Added\n- **Your own badge images**: under Badges, upload a PNG for any badge (each resolution, HDR / HDR10+ / HLG, Dolby Vision, Atmos, TrueHD, Digital+, Digital, DTS:X, DTS-HD MA, DTS, IMAX, 3D) and it's used in place of the built-in one. Transparent margins are trimmed so everything lines up, and replacing an image redoes only the posters that use it. Empty slots keep the built-in badges.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.62/lumiere_1.1.62.0.zip",
+                "checksum": "1a26720a82bf9ba8043dc5a723558f45",
+                "timestamp": "2026-12-04T12:17:37Z"
+            },
+            {
                 "version": "1.1.60.0",
                 "changelog": "\n### Changed\n- **DTS badge** now has two lines like the Dolby mark (DTS:X / IMMERSIVE, DTS-HD / MASTER AUDIO, DTS / SURROUND), so the two sit evenly side by side. It turns on and off with **Quality badges**, like Dolby audio (no separate switch). Suggested by @razorlikes in #8.\n- **Channels** is a dropdown: Off, **When not Dolby or DTS** (shows it for FLAC, AAC, Opus... and keeps Atmos and DTS posters clean) or Always. Suggested by @razorlikes in #8.",
                 "targetAbi": "12.0.0.0",
@@ -39,14 +47,6 @@
                 "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.55/lumiere_1.1.55.0.zip",
                 "checksum": "df6ba4e5d9b497774397aa99d97cb220",
                 "timestamp": "2026-12-04T10:20:01Z"
-            },
-            {
-                "version": "1.1.53.0",
-                "changelog": "\nA big one: language badges, two new logo language options, and every open GitHub issue sorted. Thanks to everyone who reported things and asked for features, on GitHub and Reddit.\n\n### Added\n- **Audio & subtitle languages**: an optional row under the badges with the audio languages (speaker) and subtitle languages (CC), read from your files. Turn on **Audio & subtitle languages** under Badges. To show only the languages you care about, type them in **Only these languages** (e.g. `en, fr`) and the rest show as +N. Follows the badge style.\n- **Original logo language**: a new **Original** choice under Language. Each title gets the logo in its own language (Korean for Parasite, Japanese for anime), English when there's none.\n- **Library language**: a new **Library** choice under Language uses each library's own preferred download language, for servers with libraries in different languages. Requested by @razorlikes in #3, thank you!\n- **Why no poster**: \"no poster found\" on the status card now opens the list of those titles with the reason for each (no TMDb/IMDb id in Jellyfin's metadata, no artwork on TMDb, btttr.cc has none...), and every miss is logged too. Requested by @mathieuletyrant in #6, thanks for the detailed write-up!\n\n### Fixed\n- **Badges in the wrong place** (btttr.cc style): badges could land a third of the way down a poster, or sit on top of the trend tag (\"\u00c0 Binger\" on This Is Us). btttr.cc sometimes crops the tagged and untagged posters differently, which threw off how the tag was found. It's now found from its shape, so the badges always sit just under it, or at the top when there's none. Reported by @mathieuletyrant in #4 and #5, thank you!\n- **Hiding the banners** (#5): in Studio style they're gone since 1.1.49. In the btttr.cc style, turn off **Trend tags** under Style (btttr.cc only offers all on or all off).",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.53/lumiere_1.1.53.0.zip",
-                "checksum": "7631e1ac751f352a4908e7753cfca9fc",
-                "timestamp": "2026-12-04T09:52:10Z"
             }
         ]
     }
