@@ -1100,6 +1100,8 @@ public static class QualityBadgeRenderer
                 lo = 0;
             }
 
+            // one flat colour with no transparency (a plain block): nothing to cut out, so all of it is the mark
+            var flat = !useAlpha && hi - lo < 0.15f;
             var range = Math.Max(0.05f, hi - lo);
             var h = img.Height;
             img.ProcessPixelRows(rows =>
@@ -1112,7 +1114,7 @@ public static class QualityBadgeRenderer
                     var row = rows.GetRowSpan(y);
                     for (var x = 0; x < row.Length; x++)
                     {
-                        var a = Math.Clamp((shape[(y * row.Length) + x] - lo) / range, 0f, 1f);
+                        var a = flat ? 1f : Math.Clamp((shape[(y * row.Length) + x] - lo) / range, 0f, 1f);
                         row[x] = new Rgba32((byte)c, (byte)c, (byte)Math.Min(255, c + 4), (byte)(a * 255));
                     }
                 }

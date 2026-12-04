@@ -335,7 +335,9 @@ public class QualityTests
             byte[] Png(Rgba32 colour)
             {
                 using var img = new Image<Rgba32>(400, 200);
-                img.Mutate(c => c.Fill(colour, new SixLabors.ImageSharp.Drawing.RectangularPolygon(40, 40, 320, 120)));
+                img.Mutate(c => c
+                    .Fill(colour, new SixLabors.ImageSharp.Drawing.RectangularPolygon(40, 40, 320, 120))
+                    .Clear(Color.Transparent, new SixLabors.ImageSharp.Drawing.EllipsePolygon(200, 100, 40)));
                 using var ms = new MemoryStream();
                 img.SaveAsPng(ms);
                 return ms.ToArray();
