@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.65] - 2026-12-04
+
 ### Added
 - **Match my images to the badge style**: a switch under Your own badge images that draws uploaded logos as white marks (chrome with Metallic), so colour logos match the built-in badges. Logos on a transparent background keep their exact shape; logos on a solid background use their light or dark parts. Off by default, and your images are never changed.
 
