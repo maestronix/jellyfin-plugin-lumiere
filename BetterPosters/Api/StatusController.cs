@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BetterPosters.Configuration;
@@ -42,6 +44,78 @@ public class StatusController : ControllerBase
     {
         var (done, total) = _posters.Coverage();
         return Ok(new { done, total });
+    }
+
+    /// <summary>
+    /// The badges that can have their own image, and which ones do.
+    /// </summary>
+    /// <returns>The slots.</returns>
+    [HttpGet("Badges")]
+    public IActionResult Badges()
+    {
+        var present = BadgeImages.Present();
+        return Ok(BadgeImages.Slots.Select(s => new
+        {
+            key = s.Key,
+            label = s.Label,
+            group = s.Group,
+            custom = present.Contains(s.Key),
+            stamp = BadgeImages.Stamp(s.Key)
+        }));
+    }
+
+    /// <summary>
+    /// A badge's uploaded image.
+    /// </summary>
+    /// <param name="key">The badge's key.</param>
+    /// <returns>The PNG.</returns>
+    [HttpGet("Badges/{key}")]
+    public IActionResult BadgeImage([FromRoute] string key)
+    {
+        if (!BadgeImages.IsKnown(key) || !System.IO.File.Exists(BadgeImages.PathOf(key)))
+        {
+            return NotFound();
+        }
+
+        return PhysicalFile(BadgeImages.PathOf(key), "image/png");
+    }
+
+    /// <summary>
+    /// Uploads an image for a badge (the file as the request body).
+    /// </summary>
+    /// <param name="key">The badge's key.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Ok, or why not.</returns>
+    [HttpPost("Badges/{key}")]
+    [RequestSizeLimit(BadgeImages.MaxBytes + 1024)]
+    public async Task<IActionResult> UploadBadge([FromRoute] string key, CancellationToken cancellationToken)
+    {
+        if (!BadgeImages.IsKnown(key))
+        {
+            return NotFound();
+        }
+
+        using var buffer = new MemoryStream();
+        await Request.Body.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+        var error = BadgeImages.Save(key, buffer.ToArray());
+        return error is null ? Ok() : BadRequest(error);
+    }
+
+    /// <summary>
+    /// Removes a badge's image (back to the built-in badge).
+    /// </summary>
+    /// <param name="key">The badge's key.</param>
+    /// <returns>Ok.</returns>
+    [HttpDelete("Badges/{key}")]
+    public IActionResult DeleteBadge([FromRoute] string key)
+    {
+        if (!BadgeImages.IsKnown(key))
+        {
+            return NotFound();
+        }
+
+        BadgeImages.Delete(key);
+        return Ok();
     }
 
     /// <summary>

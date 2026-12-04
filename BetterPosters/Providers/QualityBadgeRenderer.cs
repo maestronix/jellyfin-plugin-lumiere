@@ -165,7 +165,7 @@ public static class QualityBadgeRenderer
                 var ex = x;
                 foreach (var p in parts)
                 {
-                    if (p is not ChipPart)
+                    if (p is not ChipPart and not ImagePart)
                     {
                         foreach (var (dx, dy) in new[] { (0f, 0.7f), (-0.35f, 0.35f), (0.35f, 0.35f), (0f, -0.3f) })
                         {
@@ -562,16 +562,110 @@ public static class QualityBadgeRenderer
         return Math.Min(bottom, (int)Math.Round(h * 70f / 750f));
     }
 
+    /// <summary>
+    /// The keys of the badges a quality shows (to look up uploaded badge images, and for the poster signature).
+    /// </summary>
+    /// <param name="q">The quality.</param>
+    /// <returns>The keys.</returns>
+    public static IEnumerable<string> BadgeKeys(QualityInfo q)
+    {
+        ArgumentNullException.ThrowIfNull(q);
+        if (q.DolbyVision)
+        {
+            yield return "dolbyvision";
+        }
+
+        if (DolbyAudioKey(q.DolbyAudio) is { } dolby)
+        {
+            yield return dolby;
+        }
+
+        if (DtsKey(q.Dts) is { } dts)
+        {
+            yield return dts;
+        }
+
+        if (HdrKey(q.Hdr) is { } hdr)
+        {
+            yield return hdr;
+        }
+
+        if (q.Imax)
+        {
+            yield return "imax";
+        }
+
+        if (q.Resolution is not null)
+        {
+            yield return "res-" + q.Resolution.ToLowerInvariant();
+        }
+
+        if (q.ThreeD)
+        {
+            yield return "3d";
+        }
+    }
+
+    private static string? DolbyAudioKey(string? a) => a switch
+    {
+        "ATMOS" => "atmos",
+        "TRUEHD" => "truehd",
+        "DIGITAL+" => "digitalplus",
+        "DIGITAL" => "digital",
+        _ => null
+    };
+
+    private static string? DtsKey(string? d) => d switch
+    {
+        "DTS:X" => "dtsx",
+        "DTS-HD MA" => "dtshdma",
+        "DTS" => "dts",
+        _ => null
+    };
+
+    private static string? HdrKey(string? h) => h switch
+    {
+        "HDR10+" => "hdr10plus",
+        "HDR" => "hdr",
+        "HLG" => "hlg",
+        _ => null
+    };
+
+    // an uploaded image for this badge, if there is one
+    private static Part? Custom(string? key, float s) => key is not null && BadgeImages.Get(key) is { } img ? new ImagePart(img, s) : null;
+
     private static List<Part> BuildParts(QualityInfo q, float s, Image<Rgba32> poster, BadgeStyle style)
     {
         var parts = new List<Part>();
-        if (q.DolbyVision || q.DolbyAudio is not null)
+        var visionImage = q.DolbyVision ? Custom("dolbyvision", s) : null;
+        var dolbyAudioImage = Custom(DolbyAudioKey(q.DolbyAudio), s);
+        if (visionImage is null && dolbyAudioImage is null)
         {
-            var sub = string.Join(" · ", new[] { q.DolbyAudio, q.DolbyVision ? "VISION" : null }.Where2());
-            parts.Add(new DolbyPart(sub, s));
+            if (q.DolbyVision || q.DolbyAudio is not null)
+            {
+                var sub = string.Join(" · ", new[] { q.DolbyAudio, q.DolbyVision ? "VISION" : null }.Where2());
+                parts.Add(new DolbyPart(sub, s));
+            }
+        }
+        else
+        {
+            // with an uploaded image for either, Vision and the audio become two badges
+            if (q.DolbyVision)
+            {
+                parts.Add(visionImage ?? new DolbyPart("VISION", s));
+            }
+
+            if (q.DolbyAudio is not null)
+            {
+                parts.Add(dolbyAudioImage ?? new DolbyPart(q.DolbyAudio, s));
+            }
         }
 
-        if (q.Dts is not null)
+        if (Custom(DtsKey(q.Dts), s) is { } dtsImage)
+        {
+            parts.Add(dtsImage);
+        }
+        else if (q.Dts is not null)
         {
             // two lines like the Dolby mark, in Lumière's own font (not DTS's logo)
             var (word, sub) = q.Dts switch
@@ -589,12 +683,20 @@ public static class QualityBadgeRenderer
             parts.Add(new TextPart(q.Channels, Font(700, 8 * s), 0.02f));
         }
 
-        if (q.Hdr is not null)
+        if (Custom(HdrKey(q.Hdr), s) is { } hdrImage)
+        {
+            parts.Add(hdrImage);
+        }
+        else if (q.Hdr is not null)
         {
             parts.Add(new TextPart(q.Hdr, Font(800, 11 * s), 0.02f));
         }
 
-        if (q.Imax)
+        if (q.Imax && Custom("imax", s) is { } imaxImage)
+        {
+            parts.Add(imaxImage);
+        }
+        else if (q.Imax)
         {
             // plain letters like HDR, in Lumière's own font (not IMAX's logo)
             parts.Add(new TextPart("IMAX", Font(800, 11 * s), 0.06f));
@@ -602,12 +704,12 @@ public static class QualityBadgeRenderer
 
         if (q.Resolution is not null)
         {
-            parts.Add(new ChipPart(q.Resolution, s, poster, style));
+            parts.Add(Custom("res-" + q.Resolution.ToLowerInvariant(), s) ?? new ChipPart(q.Resolution, s, poster, style));
         }
 
         if (q.ThreeD)
         {
-            parts.Add(new ChipPart("3D", s, poster, style));
+            parts.Add(Custom("3d", s) ?? new ChipPart("3D", s, poster, style));
         }
 
         return parts;
@@ -916,6 +1018,33 @@ public static class QualityBadgeRenderer
 
         public override void Draw(IImageProcessingContext ctx, float x, float centerY, Brush ink)
             => DrawText(ctx, _text, _font, _tracking, x, centerY, ink);
+    }
+
+    // an uploaded badge image, as tall as the chips (wide ones capped), centred on the row
+    private sealed class ImagePart : Part
+    {
+        private readonly Image<Rgba32> _image;
+        private readonly float _h;
+
+        public ImagePart(Image<Rgba32> image, float s)
+        {
+            _image = image;
+            _h = 14.8f * s;
+            Width = _h * image.Width / Math.Max(1, image.Height);
+            if (Width > 70 * s)
+            {
+                _h *= 70 * s / Width;
+                Width = 70 * s;
+            }
+        }
+
+        public override void Draw(IImageProcessingContext ctx, float x, float centerY, Brush ink)
+        {
+            var w = Math.Max(1, (int)Math.Round(Width));
+            var h = Math.Max(1, (int)Math.Round(_h));
+            using var scaled = _image.Clone(c => c.Resize(w, h, KnownResamplers.Lanczos3));
+            ctx.DrawImage(scaled, new Point((int)Math.Round(x), (int)Math.Round(centerY - (h / 2f))), 1f);
+        }
     }
 
     // a word with small spaced capitals underneath ("DTS-HD" over "MASTER AUDIO"), the size of the Dolby mark

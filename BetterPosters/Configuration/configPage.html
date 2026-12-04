@@ -30,6 +30,16 @@
             #BetterPostersConfigPage .bp-stats { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
             #BetterPostersConfigPage .bp-stat { font-size: .82em; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--bp-dim); }
             #BetterPostersConfigPage .bp-stat b { color: #fff; font-weight: 700; margin-right: 3px; }
+            #BetterPostersConfigPage .bp-badgeimgs { padding: 14px 0 4px; border-top: 1px solid var(--bp-line); margin-top: 6px; }
+            #BetterPostersConfigPage .bp-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+            #BetterPostersConfigPage .bp-slot { border: 1px solid var(--bp-line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,.03); min-width: 0; }
+            #BetterPostersConfigPage .bp-slot b { font-size: .86em; font-weight: 650; }
+            #BetterPostersConfigPage .bp-slot i { font-style: normal; font-size: .74em; color: var(--bp-dim); }
+            #BetterPostersConfigPage .bp-slot .bp-thumb { height: 44px; border-radius: 8px; background: repeating-conic-gradient(rgba(255,255,255,.06) 0 25%, transparent 0 50%) 0 0 / 12px 12px; display: flex; align-items: center; justify-content: center; font-size: .74em; color: var(--bp-dim); overflow: hidden; }
+            #BetterPostersConfigPage .bp-slot .bp-thumb img { max-height: 36px; max-width: 100%; }
+            #BetterPostersConfigPage .bp-slot .bp-slot-btns { display: flex; gap: 6px; }
+            #BetterPostersConfigPage .bp-slot button { flex: 1; appearance: none; border: 1px solid var(--bp-line); background: rgba(255,255,255,.07); color: #fff; font: inherit; font-size: .78em; font-weight: 650; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+            #BetterPostersConfigPage .bp-slot button:hover { background: rgba(255,255,255,.14); }
             #BetterPostersConfigPage button.bp-stat { border: 1px solid var(--bp-line); font: inherit; font-size: .82em; cursor: pointer; }
             #BetterPostersConfigPage button.bp-stat:hover, #BetterPostersConfigPage button.bp-stat.on { background: rgba(255,255,255,.13); color: #fff; }
             #BetterPostersConfigPage .bp-missing { margin-top: 10px; max-height: 320px; overflow: auto; border: 1px solid var(--bp-line); border-radius: 12px; }
@@ -294,6 +304,11 @@
                             <div class="bp-row-text"><b>Only these languages</b><span>Two-letter codes, e.g. <code>en, fr</code>. Others show as +N. Leave empty to show all.</span></div>
                             <input class="bp-select" id="BadgeLanguages" type="text" placeholder="en, fr" autocomplete="off" spellcheck="false" />
                         </div>
+                        <div class="bp-badgeimgs">
+                            <div class="bp-row-text"><b>Your own badge images</b><span>Upload a PNG for any badge to use it in place of the built-in one (transparent PNGs look best). Leave a slot empty to keep the built-in badge. Images you upload are your responsibility.</span></div>
+                            <div class="bp-slots" id="bpSlots"></div>
+                            <input type="file" id="bpSlotFile" accept="image/png,image/jpeg,image/webp" hidden />
+                        </div>
                     </section>
 
                     <section class="bp-card bp-section" id="bp-updating">
@@ -385,6 +400,7 @@
                     return ApiClient.getPluginConfiguration(ID).then(function (c) {
                         config = c;
                         fill(c);
+                        badges();
                         saved = JSON.stringify(read());
                         dirty();
                     });
@@ -398,6 +414,43 @@
                         Dashboard.processPluginConfigurationUpdateResult(r);
                     });
                 }
+
+                // ── your own badge images ──
+                var slotKey = null;
+                function auth() { return { 'Authorization': 'MediaBrowser Token="' + ApiClient.accessToken() + '"' }; }
+                function badges() {
+                    return fetch(ApiClient.getUrl('BetterPosters/Badges'), { headers: auth() }).then(function (r) { return r.ok ? r.json() : []; }).then(function (list) {
+                        var box = $('bpSlots');
+                        box.innerHTML = list.map(function (b) {
+                            return '<div class="bp-slot" data-key="' + esc(b.key) + '"><b>' + esc(b.label) + '</b><i>' + esc(b.group) + '</i>' +
+                                '<div class="bp-thumb">' + (b.custom ? '' : 'Built-in') + '</div>' +
+                                '<div class="bp-slot-btns"><button type="button" data-act="up">' + (b.custom ? 'Replace' : 'Upload') + '</button>' +
+                                (b.custom ? '<button type="button" data-act="rm">Remove</button>' : '') + '</div></div>';
+                        }).join('');
+                        list.filter(function (b) { return b.custom; }).forEach(function (b) {
+                            fetch(ApiClient.getUrl('BetterPosters/Badges/' + b.key, { v: b.stamp }), { headers: auth() }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (blob) {
+                                var slot = box.querySelector('[data-key="' + b.key + '"] .bp-thumb');
+                                if (blob && slot) { var img = new Image(); img.src = URL.createObjectURL(blob); slot.appendChild(img); }
+                            });
+                        });
+                    });
+                }
+                $('bpSlots').addEventListener('click', function (e) {
+                    var btn = e.target.closest('button'), slot = e.target.closest('.bp-slot');
+                    if (!btn || !slot) return;
+                    var key = slot.getAttribute('data-key');
+                    if (btn.getAttribute('data-act') === 'up') { slotKey = key; $('bpSlotFile').value = ''; $('bpSlotFile').click(); return; }
+                    fetch(ApiClient.getUrl('BetterPosters/Badges/' + key), { method: 'DELETE', headers: auth() }).then(function () { badges(); preview(true); });
+                });
+                $('bpSlotFile').addEventListener('change', function () {
+                    var f = this.files && this.files[0];
+                    if (!f || !slotKey) return;
+                    var h = auth(); h['Content-Type'] = f.type || 'application/octet-stream';
+                    fetch(ApiClient.getUrl('BetterPosters/Badges/' + slotKey), { method: 'POST', headers: h, body: f }).then(function (r) {
+                        if (!r.ok) return r.text().then(function (t) { Dashboard.alert({ message: (t || 'Upload failed.').replace(/^"|"$/g, '') }); });
+                        badges(); preview(true);
+                    });
+                });
 
                 // ── live progress ──
                 function ago(iso) {

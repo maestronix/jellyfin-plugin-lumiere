@@ -5,7 +5,9 @@ using BetterPosters.Providers;
 using Jellyfin.Data.Enums;
 using MediaBrowser.Model.Entities;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Drawing.Processing;
 using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
 using Xunit;
 
 namespace BetterPosters.Tests;
@@ -318,6 +320,54 @@ public class QualityTests
     public void Edition_IgnoresTheTitle(string path, string title, string? expected)
     {
         Assert.Equal(expected, PosterService.EditionOf(path, title));
+    }
+
+    [Fact]
+    public void CustomBadgeImages_ReplaceTheBuiltInOnes()
+    {
+        var outDir = Environment.GetEnvironmentVariable("BP_PREVIEW_OUT") ?? Path.Combine(Path.GetTempPath(), "bp-preview");
+        Directory.CreateDirectory(outDir);
+        var folder = Path.Combine(Path.GetTempPath(), "lumiere-badges-" + Guid.NewGuid().ToString("N"));
+        BetterPosters.BadgeImages.Folder = folder;
+        try
+        {
+            // a made-up badge: an orange rounded box with transparent margins (trimmed when saved)
+            byte[] Png(Rgba32 colour)
+            {
+                using var img = new Image<Rgba32>(400, 200);
+                img.Mutate(c => c.Fill(colour, new SixLabors.ImageSharp.Drawing.RectangularPolygon(40, 40, 320, 120)));
+                using var ms = new MemoryStream();
+                img.SaveAsPng(ms);
+                return ms.ToArray();
+            }
+
+            Assert.Null(BetterPosters.BadgeImages.Save("imax", Png(new Rgba32(240, 120, 40))));
+            Assert.Null(BetterPosters.BadgeImages.Save("dtsx", Png(new Rgba32(40, 160, 240))));
+            Assert.NotNull(BetterPosters.BadgeImages.Save("nope", Png(new Rgba32(0, 0, 0))));
+            Assert.NotNull(BetterPosters.BadgeImages.Save("imax", [1, 2, 3]));
+            using (var saved = Image.Load<Rgba32>(BetterPosters.BadgeImages.PathOf("imax")))
+            {
+                Assert.Equal(320, saved.Width);   // margins trimmed
+            }
+
+            var q = new QualityInfo("4K", "HDR", true, null) { Dts = "DTS:X", Imax = true };
+            Assert.Contains("imax", QualityBadgeRenderer.BadgeKeys(q));
+            Assert.Contains("dtsx", QualityBadgeRenderer.BadgeKeys(q));
+            using var poster = new Image<Rgba32>(1000, 1500, new Rgba32(40, 60, 90));
+            QualityBadgeRenderer.Draw(poster, q);
+            poster.SaveAsJpeg(Path.Combine(outDir, "custom-badges.jpg"));
+
+            BetterPosters.BadgeImages.Delete("imax");
+            Assert.Null(BetterPosters.BadgeImages.Get("imax"));
+        }
+        finally
+        {
+            BetterPosters.BadgeImages.Folder = Path.Combine(Path.GetTempPath(), "lumiere-badges-unused");
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+        }
     }
 
     [Fact]

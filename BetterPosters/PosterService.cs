@@ -437,6 +437,16 @@ public sealed class PosterService : IDisposable
         var url = studioOnly ? string.Empty : BetterPosterUrlBuilder.Build(imdbId!, config);
         var quality = config.EnableQualityTags ? ResolveQuality(item, config) : null;
         var signature = string.Join('|', StateVersion, StyleKey(config), url, config.EnableQualityTags ? quality?.Key ?? "none" : "off");
+        if (config.EnableQualityTags && quality is not null)
+        {
+            // uploaded badge images this poster uses: new artwork redoes just those posters
+            var custom = QualityBadgeRenderer.BadgeKeys(quality).Select(k => BadgeImages.Stamp(k) is { } t ? k + "@" + t : null).Where(x => x is not null).ToList();
+            if (custom.Count > 0)
+            {
+                signature += "|img:" + string.Join(',', custom);
+            }
+        }
+
         if (config.EnableQualityTags && config.EnableLanguageBadges)
         {
             // only when the language row is on, so turning it on doesn't redo posters for everyone else
