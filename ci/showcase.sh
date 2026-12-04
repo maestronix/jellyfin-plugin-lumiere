@@ -109,8 +109,8 @@ base = dict(Style='Studio', Language='English', EnableQualityTags=True, BadgeSty
 shots = [
     ('1', 'The Dark Knight', dict(Style='BetterPosters', EnableTrendTags=True, EnableGenre=True, EnableRating=True)),
     ('2', 'Dune', dict(StudioShowYear=True, EnableGenre=True, EnableRating=True, EnableAgeRating=True, StudioTopTag='Studio', ChannelBadges='Always')),
-    ('3', 'Spider-Man: Across the Spider-Verse', dict(BadgeStyle='Glass', EnableGenre=True, EnableRating=True, ChannelBadges='Always')),
-    ('4', 'Logan', dict(BadgeStyle='Metallic', StudioShowYear=True, EnableGenre=True, EnableEdition=True)),
+    ('3', 'Spider-Man: Across the Spider-Verse', dict(EnableGenre=True, EnableRating=True, ChannelBadges='Always')),
+    ('4', 'Logan', dict(StudioShowYear=True, EnableGenre=True, EnableEdition=True)),
     ('5', 'Oppenheimer', dict(EnableLanguageBadges=True, EnableRating=True, EnableAgeRating=True)),
     ('6', 'Parasite', dict(Language='Original', ChannelBadges='OnlyOther', EnableLanguageBadges=True, StudioShowYear=True, EnableGenre=True)),
 ]
@@ -136,7 +136,7 @@ python3 - "$OUT" "$(dirname "$0")/../BetterPosters/Fonts" <<'PY'
 import sys, os
 from PIL import Image, ImageDraw, ImageFont
 out, fonts = sys.argv[1], sys.argv[2]
-labels = ['btttr.cc style', 'Studio · everything on', 'Glass badges · DTS:X', 'Metallic · edition', 'Audio & subtitle languages', 'Original logo language']
+labels = ['btttr.cc style', 'Studio · everything on', 'DTS:X · channels', 'Edition', 'Audio & subtitle languages', 'Original logo language']
 W, H, GAP, PAD, R = 600, 900, 36, 48, 26
 font = ImageFont.truetype(os.path.join(fonts, 'FunnelSans-700.ttf'), 30)
 strip = Image.new('RGB', (PAD * 2 + W * 6 + GAP * 5, PAD + H + 34 + 40 + PAD - 10), (12, 12, 15))
