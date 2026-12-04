@@ -123,12 +123,25 @@ public class StatusController : ControllerBase
     /// </summary>
     /// <param name="settings">The settings on the page.</param>
     /// <param name="pick">Which movie (the page's shuffle button counts up).</param>
+    /// <param name="itemId">A particular title instead (any movie, show, season or collection).</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The poster as a JPEG.</returns>
     [HttpPost("Preview")]
-    public async Task<IActionResult> Preview([FromBody] PluginConfiguration settings, [FromQuery] int pick, CancellationToken cancellationToken)
+    public async Task<IActionResult> Preview([FromBody] PluginConfiguration settings, [FromQuery] int pick, [FromQuery] Guid? itemId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        if (itemId is { } id)
+        {
+            var chosen = _posters.GetItem(id);
+            if (chosen is null)
+            {
+                return NotFound();
+            }
+
+            var made = await _posters.PreviewAsync(chosen, settings, cancellationToken).ConfigureAwait(false);
+            return made is null ? NotFound() : File(made, "image/jpeg");
+        }
+
         for (var i = 0; i < 4; i++)
         {
             var item = _posters.PreviewItem(pick + i);

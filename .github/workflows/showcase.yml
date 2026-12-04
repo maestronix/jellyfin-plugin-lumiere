@@ -1,0 +1,36 @@
+name: README showcase
+
+# Makes the README's poster strip with the real plugin in a real Jellyfin (run by hand), and saves it to the
+# "showcase" branch to look at before it goes into the README.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  showcase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Package
+        run: |
+          dotnet publish BetterPosters/BetterPosters.csproj -c Release -o publish
+          mkdir -p dist
+          (cd publish && zip -q ../dist/lumiere.zip BetterPosters.dll SixLabors.*.dll)
+      - name: Showcase
+        run: |
+          python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
+          bash ci/showcase.sh dist/lumiere.zip showcase
+      - name: Save (branch "showcase")
+        if: always()
+        run: |
+          mkdir -p /tmp/p && cp -r showcase/. /tmp/p/ 2>/dev/null || true
+          cd /tmp/p && git init -q && git checkout -q -b p
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add -A && git commit -qm "showcase ${GITHUB_SHA}" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" p:refs/heads/showcase

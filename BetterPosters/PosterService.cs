@@ -553,6 +553,13 @@ public sealed class PosterService : IDisposable
     }
 
     /// <summary>
+    /// One title by its id (for previewing a particular title), or null.
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <returns>The title, or null.</returns>
+    public BaseItem? GetItem(Guid id) => _libraryManager.GetItemById(id);
+
+    /// <summary>
     /// A movie from the library to preview the settings on (the n-th of up to 40 recent ones with an IMDb id).
     /// </summary>
     /// <param name="pick">Which one (wraps around).</param>
