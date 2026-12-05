@@ -2,57 +2,83 @@
 
 <img src="Assets/Catalog.png" alt="Lumière by ushereats" width="100%" />
 
-**Clean, studio-style posters for your whole Jellyfin library, with quality badges that match the file you actually have.**
+### Studio-style posters for Jellyfin, with badges that tell the truth.
+
+Clean artwork, the title's own logo, and quality badges read from the file you actually have.
 
 [![Release](https://img.shields.io/github/v/release/ushereats/jellyfin-plugin-lumiere?style=flat-square&logo=github&logoColor=F43F5E&label=Release&color=F43F5E)](https://github.com/ushereats/jellyfin-plugin-lumiere/releases/latest)
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-12.x-00A4DC?style=flat-square&logo=jellyfin&logoColor=00A4DC)](https://jellyfin.org)
 [![License](https://img.shields.io/github/license/ushereats/jellyfin-plugin-lumiere?style=flat-square&label=License&color=14B8A6)](./LICENSE.md)
 [![AI](https://img.shields.io/badge/AI-assisted-5786FE?style=flat-square&logo=anthropic&logoColor=5786FE)](https://github.com/ushereats/jellyfin-plugin-lumiere)
 
-<img src="Assets/Posters.jpg" alt="Posters made by the plugin" width="100%" />
+**[Install](#install)** &nbsp;·&nbsp; **[Features](#features)** &nbsp;·&nbsp; **[Badges](#badges)** &nbsp;·&nbsp; **[Settings](#settings)** &nbsp;·&nbsp; **[FAQ](#faq)**
+
+<br />
+
+<img src="Assets/Posters.jpg" alt="Six posters made by Lumière, each with different settings" width="100%" />
+
+<sub>Every poster above was made by Lumière in a real Jellyfin, with the default badge style.</sub>
 
 </div>
 
-## Why Lumière
+<br />
 
-Every movie, show, season and collection gets a **studio-style poster**: the title's clean artwork, its official logo over a soft fade, and quality badges along the top. All made automatically, for new titles as soon as they're added.
+## Features
 
-And the badges are true. Poster plugins like [Better Posters](https://github.com/neurekadev/better-posters) take **4K / HDR** from btttr.cc's database, which goes by what releases exist, not the file you have, so a 1080p file can still show **4K HDR**. Lumière reads the quality from **your own file** (the same data as Jellyfin's **Media Info**) and draws the badges onto the poster itself.
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>Studio posters</h3>
+      Clean, textless artwork with the title's official logo over a soft fade, plus a tidy info line. Movies, shows, seasons and collections.
+    </td>
+    <td width="33%" valign="top">
+      <h3>Badges that tell the truth</h3>
+      Read from <b>your file</b>, not a database. A 1080p file never shows 4K. HDR10+, Dolby Vision, Atmos, DTS:X, IMAX, 3D and more.
+    </td>
+    <td width="33%" valign="top">
+      <h3>Live preview</h3>
+      See every change on one of your own movies as you flip options, before anything is saved.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>Hands-off</h3>
+      New titles get their poster the moment they arrive. The rest of your library updates nightly, only redoing what changed.
+    </td>
+    <td valign="top">
+      <h3>Any language</h3>
+      17 logo languages, each film's <b>original</b> (Korean for Parasite, Japanese for anime), or each library's own.
+    </td>
+    <td valign="top">
+      <h3>Make it yours</h3>
+      Three badge styles, your own badge images, channels, editions, and audio & subtitle languages. All optional.
+    </td>
+  </tr>
+</table>
 
-| | Better Posters | Lumière |
-|---|---|---|
-| Quality badges | btttr.cc's guess from its database | Read from your file |
-| Resolution | From the database, can be wrong | 4K, 1440p, 1080p, 720p, SD |
-| HDR | From the database | HDR, HDR10+, HLG from your file |
-| Dolby | — | Dolby Vision, Atmos, TrueHD, Digital+, Digital |
-| DTS | — | DTS:X, DTS-HD MA, DTS |
-| Channels and edition | — | Optional: 7.1 / 5.1, Extended Edition / Director's Cut |
-| 3D and IMAX | — | From Jellyfin's 3D format and the file name |
-| Audio & subtitle languages | — | Optional, only the languages you pick |
-| Badge styles | — | Flat, Metallic or Glass |
-| Artwork | btttr.cc posters | Clean TMDb artwork + title logo, or btttr.cc |
-| Logo language | One language | 17 languages, each title's original, or each library's own |
-| Seasons & collections | — | Their own posters |
-| Shows in every Jellyfin app | Yes | Yes, badges are part of the image |
-
-<img src="Assets/Badges.jpg" alt="Quality badges" width="100%" />
+<br />
 
 ## Install
 
-1. In Jellyfin, open **Dashboard → Plugins → Repositories** and add:
+**1.** In Jellyfin, open **Dashboard → Plugins → Repositories** and add:
 
-    ```text
-    https://raw.githubusercontent.com/ushereats/jellyfin-plugin-lumiere/main/manifest.json
-    ```
+```text
+https://raw.githubusercontent.com/ushereats/jellyfin-plugin-lumiere/main/manifest.json
+```
 
-2. Open **Catalog**, install **Lumière** and restart Jellyfin.
+**2.** Open **Catalog**, install **Lumière**, and restart Jellyfin.
 
-That's it. New titles get their poster straight away, and the rest of your library is done by a nightly task (4 AM). To do everything now, open the plugin's settings and press **Update posters now**.
+That's it. New titles get posters straight away and the rest of the library is done overnight.
 
+> [!TIP]
+> Don't want to wait? Open the plugin's settings and press <kbd>Update posters now</kbd>.
+
+> [!IMPORTANT]
 > Requires **Jellyfin 12.x**. If you use Better Posters, uninstall it first so the two don't fight over the same posters.
 
 <details>
-<summary>Manual install</summary>
+<summary><b>Manual install</b></summary>
+<br />
 
 1. Download the latest `lumiere_*.zip` from [Releases](https://github.com/ushereats/jellyfin-plugin-lumiere/releases/latest).
 2. Stop Jellyfin.
@@ -62,7 +88,8 @@ That's it. New titles get their poster straight away, and the rest of your libra
 </details>
 
 <details>
-<summary>Build from source</summary>
+<summary><b>Build from source</b></summary>
+<br />
 
 With the .NET 10 SDK:
 
@@ -74,35 +101,113 @@ Copy `BetterPosters.dll` and the `SixLabors.*.dll` files from `out` into a `Lumi
 
 </details>
 
+<br />
+
+## Badges
+
+<img src="Assets/Badges.jpg" alt="Badge rows from real Lumière posters" width="100%" />
+
+| Badge | Shows | Comes from |
+|:--|:--|:--|
+| **Resolution** | 4K · 1440p · 1080p · 720p · SD | The video track |
+| **HDR** | HDR · HDR10+ · HLG · Dolby Vision | The video track |
+| **Audio** | Dolby Atmos · TrueHD · Digital+ · Digital · DTS:X · DTS-HD MA · DTS | The best audio track |
+| **IMAX** | IMAX | "IMAX" in the file, folder or version name |
+| **3D** | 3D | Jellyfin's 3D format (`3D`, `HSBS`, `HOU`, `MVC` in the file name) |
+| **Channels** <sup>optional</sup> | 7.1 · 5.1 · 2.0 | The best audio track, always or only for non-Dolby/DTS audio |
+| **Edition** <sup>optional</sup> | Extended Edition · Director's Cut · … | `{edition-…}` tag or the file name |
+| **Languages** <sup>optional</sup> | Audio EN FR · CC EN ES | Audio and subtitle tracks, only the ones you pick |
+
+> [!NOTE]
+> When a file has several audio tracks, the best one gets the badge: Atmos, then DTS:X, DTS-HD MA, TrueHD, DTS, Digital+, Digital.
+
+Badges come in **Flat** (default), **Metallic** or **Glass**, and you can upload your own image for any of them.
+
+<br />
+
+## Why not Better Posters?
+
+Lumière started as a fork of [Better Posters](https://github.com/neurekadev/better-posters). Better Posters takes **4K / HDR** from btttr.cc's database, which goes by what releases exist, not the file you have, so a 1080p file can still show **4K HDR**.
+
+| | Better Posters | Lumière |
+|:--|:--|:--|
+| **Quality badges** | btttr.cc's guess | Read from your file |
+| **Audio** | — | Dolby Atmos, TrueHD, DTS:X, DTS-HD MA… |
+| **IMAX, 3D, edition** | — | ✓ |
+| **Artwork** | btttr.cc posters | Clean TMDb artwork + logo, or btttr.cc |
+| **Logo language** | One | 17, each title's original, or each library's own |
+| **Seasons & collections** | — | Their own posters |
+| **Live preview** | — | ✓ |
+| **Every Jellyfin app** | ✓ | ✓ (badges are part of the image) |
+
+<br />
+
 ## Settings
 
-Everything is under **Dashboard → Plugins → Lumière**:
+Everything lives in **Dashboard → Plugins → Lumière**.
 
-- **Style:** Studio (clean artwork + logo) or btttr.cc's ready-made posters
-- **Badges:** resolution, HDR, Dolby, DTS, 3D and IMAX, in **Flat**, **Metallic** or **Glass** style. Optional: audio **channels** (7.1, 5.1... always, or only when the audio isn't Dolby or DTS) and the **edition** (Extended Edition, Director's Cut...)
-- **Your own badge images:** upload a PNG for any badge to use it in place of the built-in one
-- **Audio & subtitle languages:** an optional row under the badges. List the languages you care about (e.g. `en, fr`) and the rest show as +N
-- **Info line:** year, genre and rating (average, IMDb, TMDB, Rotten Tomatoes, Metacritic, Trakt, Letterboxd or Roger Ebert), age rating
-- **Tags:** trend tags ("Oscar Nominee", "Emmy Winner"...) or a studio / network tag
-- **Language:** 17 poster languages, **Original** (each title's own language: Korean logo for Parasite, Japanese for anime) or **Library** (each library's preferred download language)
-- **Libraries:** all movie and show libraries by default
-- **TMDb key:** optional, for studio posters (Jellyfin's own is used when empty)
+| Setting | Options |
+|:--|:--|
+| **Style** | Studio (clean artwork + logo) or btttr.cc's ready-made posters |
+| **Badges** | On / off · Flat, Metallic or Glass · channels · edition · your own badge images |
+| **Languages row** | Audio & subtitle languages, optionally only the ones you list (e.g. `en, fr`) |
+| **Info line** | Year · genre · rating (IMDb, TMDB, Rotten Tomatoes, Metacritic, Trakt, Letterboxd…) · age rating |
+| **Tags** | Trend tags ("Oscar Nominee"…) or a studio / network tag |
+| **Language** | 17 languages · Original · Library |
+| **Libraries** | All movie and show libraries, or the ones you pick |
+| **TMDb key** | Optional, Jellyfin's own is used when empty |
 
-The settings page shows a **live preview** of one of your movies that updates as you change options (nothing is saved until you press Save), how many of your titles have Lumière posters, and a live progress card for each run. When a run can't find a poster for some titles, click **no poster found** to see which ones and why.
+The settings page also shows how many of your titles have Lumière posters and a live progress card for each run. If a title gets no poster, click **no poster found** to see why.
 
-### Where the 3D, IMAX and edition badges come from
+<br />
 
-- **3D:** Jellyfin's own 3D format, picked up from tags like `3D`, `HSBS`, `HOU` or `MVC` in the file name, or set by hand in **Edit metadata**.
-- **IMAX:** "IMAX" in the file, folder or version name, e.g. `Dune (2021) {edition-IMAX}` or `Oppenheimer.2023.IMAX.2160p.mkv`. Jellyfin has no IMAX field and the video itself doesn't say, so the name is the only reliable source.
-- **Edition:** Jellyfin's `{edition-...}` tag (`{edition-Extended}` shows **EXTENDED EDITION**), or common names after the year in the file name, like `Aliens.1986.Directors.Cut.mkv`.
+## FAQ
 
-## Help
+<details>
+<summary><b>A title has no poster</b></summary>
+<br />
 
-- **A title has no poster:** click **no poster found** on the status card for the reason. Most often the title is missing an IMDb or TMDb ID, which Jellyfin's normal metadata provides.
-- **A badge looks wrong:** check the title's **Media Info**, since the badge shows exactly that. After replacing a file, refresh the title's metadata and press **Update posters now**.
-- **Going back to the normal posters:** uninstall Lumière, then on each library run **Refresh metadata** with **Replace existing images** ticked.
-- **"Better Posters (Local Quality Fix)" still shows in your plugins or image fetchers:** that's the plugin under its old name. Update to the latest Lumière and restart Jellyfin twice, and it removes the old copy by itself.
-- **Only the old 1.0.x version shows in the catalog:** remove the repository, add it again, then reinstall.
+Click **no poster found** on the status card for the reason. Most often the title is missing an IMDb or TMDb ID, which Jellyfin's normal metadata provides.
+
+</details>
+
+<details>
+<summary><b>A badge looks wrong</b></summary>
+<br />
+
+Check the title's **Media Info** in Jellyfin, since the badge shows exactly that. After replacing a file, refresh the title's metadata and press <kbd>Update posters now</kbd>.
+
+</details>
+
+<details>
+<summary><b>How do I get IMAX, edition or 3D badges?</b></summary>
+<br />
+
+They come from the file name, because the video itself doesn't say:
+
+- **IMAX:** `Dune (2021) {edition-IMAX}.mkv` or `Oppenheimer.2023.IMAX.2160p.mkv`
+- **Edition:** `{edition-Extended}` shows **EXTENDED EDITION**, or names like `Aliens.1986.Directors.Cut.mkv`
+- **3D:** tags like `3D`, `HSBS`, `HOU` or `MVC`, or set it in **Edit metadata**
+
+</details>
+
+<details>
+<summary><b>How do I go back to normal posters?</b></summary>
+<br />
+
+Uninstall Lumière, then on each library run **Refresh metadata** with **Replace existing images** ticked.
+
+</details>
+
+<details>
+<summary><b>"Better Posters (Local Quality Fix)" still shows up</b></summary>
+<br />
+
+That's this plugin under its old name. Update to the latest Lumière and restart Jellyfin twice, and it removes the old copy by itself.
+
+</details>
+
+<br />
 
 ## Credits
 
