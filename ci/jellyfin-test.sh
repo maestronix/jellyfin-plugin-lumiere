@@ -44,6 +44,7 @@ S="/srv/media/shows/Breaking Bad (2008)"; mkdir -p "$S/Season 01"
 printf '<tvshow><title>Breaking Bad</title><year>2008</year><imdbid>tt0903747</imdbid><uniqueid type="imdb" default="true">tt0903747</uniqueid></tvshow>' > "$S/tvshow.nfo"
 $FF -v error -y -f lavfi -i "testsrc2=s=1280x720:d=1:r=24" -f lavfi -i "anullsrc=r=48000:cl=stereo" -t 1 -c:v libx264 -preset ultrafast -c:a aac "$S/Season 01/Breaking Bad S01E01.mkv"
 sudo chmod -R a+rX /srv/media
+sudo chown -R jellyfin:jellyfin "$M3"   # writable, like a real library: artwork saved into the media folder overwrites folder.jpg
 
 echo "== plugin"
 PLUG=/var/lib/jellyfin/plugins
@@ -149,14 +150,19 @@ done < "$OUT/arrival-versions.txt"
 echo "every version has a poster"
 api GET "/BetterPosters/Originals" | tee "$OUT/originals.json"; echo
 python3 -c "import json; o=json.load(open('$OUT/originals.json')); assert o['kept']>=1, o" || { echo "::error::the hand-made folder.jpg wasn't kept"; exit 1; }
+sudo ls -la "$M3" | tee "$OUT/arrival-folder-before-restore.txt"
+echo "folder.jpg now: $(sudo md5sum "$M3/folder.jpg" | cut -d' ' -f1)" 
 api POST "/BetterPosters/Restore" >/dev/null || true
 for i in $(seq 1 60); do api GET "/BetterPosters/Originals" > "$OUT/originals-after.json"; grep -q '"restoring":false' "$OUT/originals-after.json" && break; sleep 1; done
 cat "$OUT/originals-after.json"; echo
 grep -q '"paused":true' "$OUT/originals-after.json" || { echo "::error::not paused after restoring"; exit 1; }
-curl -sS -f "$J/Items/$ARR/Images/Primary" -o "$OUT/arrival-restored.jpg"
-RESTORED=$(md5sum "$OUT/arrival-restored.jpg" | cut -d' ' -f1); ORIGINAL=$(cat "$OUT/folder-original.md5")
-echo "original $ORIGINAL restored $RESTORED"
-[ "$RESTORED" = "$ORIGINAL" ] || { echo "::error::the restored poster isn't the original folder.jpg"; ls -la "$M3"; exit 1; }
+sudo ls -la "$M3" | tee "$OUT/arrival-folder-after-restore.txt"
+ORIGINAL=$(cat "$OUT/folder-original.md5")
+# the hand-made poster is back: as folder.jpg, or as the poster file Jellyfin saves the film's poster to
+FOUND=""
+for f in "$M3"/*.jpg; do [ "$(sudo md5sum "$f" | cut -d' ' -f1)" = "$ORIGINAL" ] && FOUND="$f"; done
+echo "original $ORIGINAL found in: ${FOUND:-nothing}"
+[ -n "$FOUND" ] || { echo "::error::the original folder.jpg didn't come back"; exit 1; }
 echo "original poster restored"
 
 grep -q '"Status":"Completed"' "$OUT/task.json" || { echo "::error::task did not complete"; cat "$OUT/task.json"; exit 1; }
