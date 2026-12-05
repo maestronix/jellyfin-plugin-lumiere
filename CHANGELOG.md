@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The settings page showed "Lumière is paused" even when it wasn't (nothing was actually paused; the banner just didn't hide).
+
 ## [1.1.70] - 2026-12-05
 
 Fixes and features from your feedback on Reddit and GitHub. Thanks everyone who reported things!

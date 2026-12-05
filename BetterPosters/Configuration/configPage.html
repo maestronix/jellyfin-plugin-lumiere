@@ -40,6 +40,8 @@
             #BetterPostersConfigPage .bp-slot .bp-slot-btns { display: flex; gap: 6px; }
             #BetterPostersConfigPage .bp-slot button { flex: 1; appearance: none; border: 1px solid var(--bp-line); background: rgba(255,255,255,.07); color: #fff; font: inherit; font-size: .78em; font-weight: 650; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
             #BetterPostersConfigPage .bp-slot button:hover { background: rgba(255,255,255,.14); }
+            /* the page's own display rules must never beat [hidden] (the paused banner showed when not paused) */
+            #BetterPostersConfigPage [hidden] { display: none !important; }
             #BetterPostersConfigPage .bp-orig, #BetterPostersConfigPage .bp-paused { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .88em; color: var(--bp-dim); }
             #BetterPostersConfigPage .bp-paused { color: #fff; background: rgba(244,63,94,.12); border: 1px solid rgba(244,63,94,.35); border-radius: 12px; padding: 10px 12px; }
             #BetterPostersConfigPage .bp-orig .bp-btn, #BetterPostersConfigPage .bp-paused .bp-btn { padding: 7px 12px; font-size: .86em; }
