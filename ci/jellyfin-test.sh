@@ -32,6 +32,14 @@ printf '<movie><title>The Shawshank Redemption</title><year>1994</year><imdbid>t
 M2="/srv/media/movies/Inception (2010)"; mkdir -p "$M2"
 $FF -v error -y -f lavfi -i "testsrc2=s=1920x800:d=1:r=24" -f lavfi -i "anullsrc=r=48000:cl=stereo" -t 1 -c:v libx264 -preset ultrafast -c:a aac "$M2/Inception (2010).mkv"
 printf '<movie><title>Inception</title><year>2010</year><imdbid>tt1375666</imdbid><uniqueid type="imdb" default="true">tt1375666</uniqueid></movie>' > "$M2/movie.nfo"
+# a film with two versions (4K + 1080p) and a hand-made folder.jpg: every version must get the poster, and the
+# folder.jpg must be kept and come back with "Restore original posters"
+M3="/srv/media/movies/Arrival (2016)"; mkdir -p "$M3"
+$FF -v error -y -f lavfi -i "testsrc2=s=3840x2160:d=1:r=24" -f lavfi -i "anullsrc=r=48000:cl=stereo" -t 1 -c:v libx264 -preset ultrafast -c:a aac "$M3/Arrival (2016) - 2160p.mkv"
+$FF -v error -y -f lavfi -i "testsrc2=s=1920x1080:d=1:r=24" -f lavfi -i "anullsrc=r=48000:cl=stereo" -t 1 -c:v libx264 -preset ultrafast -c:a aac "$M3/Arrival (2016) - 1080p.mkv"
+$FF -v error -y -f lavfi -i "color=c=0xff00aa:s=600x900" -frames:v 1 "$M3/folder.jpg"
+md5sum "$M3/folder.jpg" | cut -d' ' -f1 > "$OUT/folder-original.md5"
+printf '<movie><title>Arrival</title><year>2016</year><imdbid>tt2543164</imdbid><uniqueid type="imdb" default="true">tt2543164</uniqueid></movie>' > "$M3/movie.nfo"
 S="/srv/media/shows/Breaking Bad (2008)"; mkdir -p "$S/Season 01"
 printf '<tvshow><title>Breaking Bad</title><year>2008</year><imdbid>tt0903747</imdbid><uniqueid type="imdb" default="true">tt0903747</uniqueid></tvshow>' > "$S/tvshow.nfo"
 $FF -v error -y -f lavfi -i "testsrc2=s=1280x720:d=1:r=24" -f lavfi -i "anullsrc=r=48000:cl=stereo" -t 1 -c:v libx264 -preset ultrafast -c:a aac "$S/Season 01/Breaking Bad S01E01.mkv"
@@ -95,14 +103,14 @@ api GET /Plugins | python3 -c "import json,sys; [print(p['Name'], p['Version'], 
 grep -q "Lumi.re.* Active" "$OUT/plugins.txt" || { echo "::error::plugin not active"; sudo journalctl -u jellyfin --no-pager | grep -i -B2 -A10 "better\|exception" | tail -80; exit 1; }
 
 echo "== libraries"
-api POST "/Library/VirtualFolders?name=Movies&collectionType=movies&paths=%2Fsrv%2Fmedia%2Fmovies&refreshLibrary=false" '{"LibraryOptions":{}}' >/dev/null
+api POST "/Library/VirtualFolders?name=Movies&collectionType=movies&paths=%2Fsrv%2Fmedia%2Fmovies&refreshLibrary=false" '{"LibraryOptions":{"SaveLocalMetadata":true}}' >/dev/null
 api POST "/Library/VirtualFolders?name=Shows&collectionType=tvshows&paths=%2Fsrv%2Fmedia%2Fshows&refreshLibrary=false" '{"LibraryOptions":{}}' >/dev/null
 api POST /Library/Refresh >/dev/null
 UID_=$(api GET /Users | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['Id'])")
 for i in $(seq 1 120); do
   N=$(api GET "/Items?userId=$UID_&Recursive=true&IncludeItemTypes=Movie,Series&HasImdbId=true&Limit=0" | python3 -c "import json,sys; print(json.load(sys.stdin)['TotalRecordCount'])")
   RUN=$(api GET "/ScheduledTasks?isHidden=false" | python3 -c "import json,sys; print(sum(1 for t in json.load(sys.stdin) if t.get('State')=='Running'))")
-  echo "titles=$N running=$RUN"; [ "$N" -ge 3 ] && [ "$RUN" = 0 ] && break; sleep 2
+  echo "titles=$N running=$RUN"; [ "$N" -ge 4 ] && [ "$RUN" = 0 ] && break; sleep 2
 done
 
 echo "== poster task"
@@ -129,5 +137,27 @@ while read -r ID NAME TAG; do
   curl -sS -f "$J/Items/$ID/Images/Primary?tag=$TAG" -o "$OUT/poster-$NAME.jpg" || echo "no poster for $NAME"
 done < "$OUT/ids.txt"
 ls -la "$OUT"
+echo "== versions and originals"
+ARR=$(python3 -c "import json; print([i['Id'] for i in json.load(open('$OUT/items.json'))['Items'] if i['Name']=='Arrival'][0])")
+api GET "/Items/$ARR?userId=$UID_&Fields=MediaSources" > "$OUT/arrival.json" 2>/dev/null || api GET "/Users/$UID_/Items/$ARR?Fields=MediaSources" > "$OUT/arrival.json"
+python3 -c "import json; d=json.load(open('$OUT/arrival.json')); print('\n'.join(s['Id'] for s in d.get('MediaSources',[])))" > "$OUT/arrival-versions.txt"
+cat "$OUT/arrival-versions.txt"
+[ "$(wc -l < "$OUT/arrival-versions.txt")" -ge 2 ] || { echo "::error::Arrival's two files weren't merged into one film with two versions"; exit 1; }
+while read -r V; do
+  curl -sS -f "$J/Items/$V/Images/Primary" -o "$OUT/arrival-$V.jpg" || { echo "::error::version $V has no poster"; exit 1; }
+done < "$OUT/arrival-versions.txt"
+echo "every version has a poster"
+api GET "/BetterPosters/Originals" | tee "$OUT/originals.json"; echo
+python3 -c "import json; o=json.load(open('$OUT/originals.json')); assert o['kept']>=1, o" || { echo "::error::the hand-made folder.jpg wasn't kept"; exit 1; }
+api POST "/BetterPosters/Restore" >/dev/null || true
+for i in $(seq 1 60); do api GET "/BetterPosters/Originals" > "$OUT/originals-after.json"; grep -q '"restoring":false' "$OUT/originals-after.json" && break; sleep 1; done
+cat "$OUT/originals-after.json"; echo
+grep -q '"paused":true' "$OUT/originals-after.json" || { echo "::error::not paused after restoring"; exit 1; }
+curl -sS -f "$J/Items/$ARR/Images/Primary" -o "$OUT/arrival-restored.jpg"
+RESTORED=$(md5sum "$OUT/arrival-restored.jpg" | cut -d' ' -f1); ORIGINAL=$(cat "$OUT/folder-original.md5")
+echo "original $ORIGINAL restored $RESTORED"
+[ "$RESTORED" = "$ORIGINAL" ] || { echo "::error::the restored poster isn't the original folder.jpg"; ls -la "$M3"; exit 1; }
+echo "original poster restored"
+
 grep -q '"Status":"Completed"' "$OUT/task.json" || { echo "::error::task did not complete"; cat "$OUT/task.json"; exit 1; }
 [ "$MODE" != zip ] || grep -qi '"running":false' "$OUT/status.json" || { echo "::error::status endpoint"; cat "$OUT/status.json"; exit 1; }
