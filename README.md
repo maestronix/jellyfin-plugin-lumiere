@@ -200,7 +200,7 @@ They come from the file name, because the video itself doesn't say:
 
 Lumière keeps a copy of each title's poster before it replaces it for the first time, including `folder.jpg` / `poster.jpg` you made yourself. Press <kbd>Restore original posters</kbd> on the status card to put them all back; Lumière pauses so they stay, and <kbd>Resume</kbd> turns it back on.
 
-Posters replaced by versions before 1.1.66 weren't kept. For those, uninstall Lumière and run **Refresh metadata** with **Replace existing images** ticked on each library.
+Posters replaced before this feature was added weren't kept. For those, uninstall Lumière and run **Refresh metadata** with **Replace existing images** ticked on each library.
 
 </details>
 
