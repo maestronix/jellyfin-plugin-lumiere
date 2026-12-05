@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.70] - 2026-12-05
+
 Fixes and features from your feedback on Reddit and GitHub. Thanks everyone who reported things!
 
 ### Added
