@@ -103,7 +103,7 @@ public sealed class StudioPosterBuilder
                 var showId = show is null ? null : await TmdbIdAsync(show, "tv", key, cancellationToken).ConfigureAwait(false);
                 if (showId is null || season.IndexNumber is not { } n)
                 {
-                    miss?.Set("the show has no TMDb id (or the season has no number)");
+                    miss?.Set("the show isn't found on TMDb (or the season has no number)");
                     return null;
                 }
 
@@ -137,7 +137,7 @@ public sealed class StudioPosterBuilder
                 var id = await TmdbIdAsync(item, kind, key, cancellationToken).ConfigureAwait(false);
                 if (id is null)
                 {
-                    miss?.Set("no TMDb or IMDb id in Jellyfin's metadata");
+                    miss?.Set("not found on TMDb (no TMDb or IMDb id in Jellyfin's metadata, and no match for its name and year)");
                     return null;
                 }
 
@@ -201,7 +201,57 @@ public sealed class StudioPosterBuilder
         }
 
         byte[]? logoBytes = logoPath is null ? null : await _tmdb.GetImageAsync($"{Images}original{logoPath}", cancellationToken).ConfigureAwait(false);
+
+        // TMDb has no logo (never for collections): the logo the title already has in Jellyfin, if any
+        if (logoBytes is null && config.StudioLogo)
+        {
+            logoBytes = OwnLogo(item);
+        }
+
         return Compose(artBytes, logoBytes, info, quality, config);
+    }
+
+    // the title's own logo in Jellyfin (from fanart.tv, a logo.png next to the files...), a season using its
+    // show's; only a real cut-out logo (with transparency), not a picture of one on a background
+    private static byte[]? OwnLogo(BaseItem item)
+    {
+        var source = item is Season { Series: { } show } ? show : item;
+        try
+        {
+            if (!source.HasImage(ImageType.Logo, 0))
+            {
+                return null;
+            }
+
+            var path = source.GetImagePath(ImageType.Logo, 0);
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            {
+                return null;
+            }
+
+            var bytes = File.ReadAllBytes(path);
+            using var image = Image.Load<Rgba32>(bytes);
+            var clear = 0;
+            image.ProcessPixelRows(rows =>
+            {
+                for (var y = 0; y < rows.Height; y += 2)
+                {
+                    var row = rows.GetRowSpan(y);
+                    for (var x = 0; x < row.Length; x += 2)
+                    {
+                        if (row[x].A < 200)
+                        {
+                            clear++;
+                        }
+                    }
+                }
+            });
+            return clear > (image.Width / 2) * (image.Height / 2) * 0.05 ? bytes : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ImageFormatException or UnknownImageFormatException or InvalidImageContentException)
+        {
+            return null;
+        }
     }
 
     // "Original": the title's own language from TMDb ("ko" for Parasite), English when it isn't known
@@ -228,7 +278,48 @@ public sealed class StudioPosterBuilder
             id = await FindByImdbAsync(item.GetProviderId(MetadataProvider.Imdb), kind, key, cancellationToken).ConfigureAwait(false);
         }
 
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            // no ids at all (anime set up with AniDB / AniList metadata...): search TMDb by name and year
+            id = await SearchAsync(item, kind, key, cancellationToken).ConfigureAwait(false);
+        }
+
         return string.IsNullOrWhiteSpace(id) ? null : Uri.EscapeDataString(id);
+    }
+
+    // the TMDb id of a title found by its name (or original name) and year; only a clear match
+    private async Task<string?> SearchAsync(BaseItem item, string kind, string key, CancellationToken cancellationToken)
+    {
+        static string Norm(string? s) => new string((s ?? string.Empty).ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+        var year = item.ProductionYear;
+        foreach (var name in new[] { item.Name, item.OriginalTitle }.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct())
+        {
+            var yearParam = year is { } y ? (kind == "tv" ? "&first_air_date_year=" : "&year=") + y.ToString(CultureInfo.InvariantCulture) : string.Empty;
+            using var doc = await _tmdb.GetJsonAsync($"{Api}search/{kind}?api_key={Uri.EscapeDataString(key)}&query={Uri.EscapeDataString(name!)}{yearParam}", cancellationToken).ConfigureAwait(false);
+            if (doc is null || !doc.RootElement.TryGetProperty("results", out var results) || results.ValueKind != System.Text.Json.JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            var want = Norm(name);
+            foreach (var r in results.EnumerateArray().Take(5))
+            {
+                var titles = new[] { "title", "name", "original_title", "original_name" }
+                    .Select(p => r.TryGetProperty(p, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? Norm(v.GetString()) : string.Empty);
+                if (titles.Any(t => t.Length > 0 && t == want) && r.TryGetProperty("id", out var idProp) && idProp.TryGetInt64(out var found))
+                {
+                    return found.ToString(CultureInfo.InvariantCulture);
+                }
+            }
+
+            // a year was given and TMDb found exactly one title: that's it
+            if (year is not null && results.GetArrayLength() == 1 && results[0].TryGetProperty("id", out var only) && only.TryGetInt64(out var onlyId))
+            {
+                return onlyId.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -371,7 +462,7 @@ public sealed class StudioPosterBuilder
 
         if (quality is not null && config.EnableQualityTags && (quality.HasAnything || LanguageLine.For(quality, config) is not null))
         {
-            QualityBadgeRenderer.Draw(image, quality, below, config.BadgeStyle, LanguageLine.For(quality, config), config.TintBadgeImages);
+            QualityBadgeRenderer.Draw(image, quality, below, config.BadgeStyle, LanguageLine.For(quality, config), config.TintBadgeImages, config.AdaptiveShade);
         }
 
         using var output = new MemoryStream();

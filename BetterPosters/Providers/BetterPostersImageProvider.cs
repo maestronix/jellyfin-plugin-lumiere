@@ -81,9 +81,14 @@ public class BetterPostersImageProvider : IRemoteImageProvider, IHasOrder
         }
 
         var configuration = PosterService.ForItem(item, Plugin.Instance?.Configuration ?? new PluginConfiguration());
+        if (configuration.Paused || PosterService.LeaveAlone(item))
+        {
+            return Task.FromResult<IEnumerable<RemoteImageInfo>>([]);
+        }
+
         var imdbId = item.GetProviderId(MetadataProvider.Imdb);
         string url;
-        if (PosterService.StudioOnly(item))
+        if (PosterService.StudioOnly(item) || (string.IsNullOrWhiteSpace(imdbId) && configuration.Style == PosterStyle.Studio))
         {
             // seasons and collections: studio posters only (made in GetImageResponse; this link is just a handle)
             if (configuration.Style != PosterStyle.Studio)
@@ -147,7 +152,8 @@ public class BetterPostersImageProvider : IRemoteImageProvider, IHasOrder
             _logger.LogWarning(ex, "Couldn't read the quality of {Name}", item.Name);
         }
 
-        var (status, bytes) = await _posters.MakeAsync(item, PosterService.StudioOnly(item) ? null : cleanUrl, quality, cancellationToken).ConfigureAwait(false);
+        var studioOnly = PosterService.StudioOnly(item) || string.IsNullOrWhiteSpace(item.GetProviderId(MetadataProvider.Imdb));
+        var (status, bytes) = await _posters.MakeAsync(item, studioOnly ? null : cleanUrl, quality, cancellationToken).ConfigureAwait(false);
         var response = new HttpResponseMessage(status);
         if (bytes is not null)
         {

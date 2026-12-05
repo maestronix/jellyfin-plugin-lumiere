@@ -279,6 +279,17 @@ public class PluginConfiguration : BasePluginConfiguration
     public BadgeStyle BadgeStyle { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether Lumière leaves every poster alone (set after restoring the originals).
+    /// </summary>
+    public bool Paused { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a soft shade goes behind the badges on bright posters, so they stay
+    /// readable on light artwork.
+    /// </summary>
+    public bool AdaptiveShade { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether uploaded badge images are drawn in the badge style's colour
     /// (white, or chrome for Metallic) instead of their own colours.
     /// </summary>

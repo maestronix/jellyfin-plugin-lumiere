@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BetterPosters.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
@@ -135,9 +136,9 @@ public sealed class NewTitleWatcher : IHostedService, IDisposable
             return false;
         }
 
-        var hasIds = PosterService.StudioOnly(item)
-            ? ids.ContainsKey("Tmdb") || ids.ContainsKey("TmdbCollection") || ids.ContainsKey("Imdb")
-            : ids.TryGetValue("Imdb", out var imdb) && !string.IsNullOrWhiteSpace(imdb);
+        // Studio style finds titles with no ids by name, so anything goes; btttr.cc needs an IMDb id
+        var studio = Plugin.Instance?.Configuration.Style == PosterStyle.Studio;
+        var hasIds = studio || (ids.TryGetValue("Imdb", out var imdb) && !string.IsNullOrWhiteSpace(imdb));
         if (!hasIds)
         {
             return false;

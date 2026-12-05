@@ -47,6 +47,33 @@ public class StatusController : ControllerBase
     }
 
     /// <summary>
+    /// The kept original posters: how many, and whether putting them back is running.
+    /// </summary>
+    /// <returns>The state.</returns>
+    [HttpGet("Originals")]
+    public IActionResult OriginalPosters()
+    {
+        var (running, done, total) = PosterService.RestoreState;
+        return Ok(new { kept = Originals.Count, restoring = running, done, total, paused = Plugin.Instance?.Configuration.Paused == true });
+    }
+
+    /// <summary>
+    /// Puts every kept original poster back and pauses Lumière (runs in the background).
+    /// </summary>
+    /// <returns>Accepted.</returns>
+    [HttpPost("Restore")]
+    public IActionResult Restore()
+    {
+        if (PosterService.RestoreState.Running)
+        {
+            return Conflict("Already putting the originals back.");
+        }
+
+        _ = Task.Run(() => _posters.RestoreAsync(CancellationToken.None));
+        return Accepted();
+    }
+
+    /// <summary>
     /// The badges that can have their own image, and which ones do.
     /// </summary>
     /// <returns>The slots.</returns>

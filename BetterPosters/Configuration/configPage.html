@@ -40,6 +40,9 @@
             #BetterPostersConfigPage .bp-slot .bp-slot-btns { display: flex; gap: 6px; }
             #BetterPostersConfigPage .bp-slot button { flex: 1; appearance: none; border: 1px solid var(--bp-line); background: rgba(255,255,255,.07); color: #fff; font: inherit; font-size: .78em; font-weight: 650; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
             #BetterPostersConfigPage .bp-slot button:hover { background: rgba(255,255,255,.14); }
+            #BetterPostersConfigPage .bp-orig, #BetterPostersConfigPage .bp-paused { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .88em; color: var(--bp-dim); }
+            #BetterPostersConfigPage .bp-paused { color: #fff; background: rgba(244,63,94,.12); border: 1px solid rgba(244,63,94,.35); border-radius: 12px; padding: 10px 12px; }
+            #BetterPostersConfigPage .bp-orig .bp-btn, #BetterPostersConfigPage .bp-paused .bp-btn { padding: 7px 12px; font-size: .86em; }
             #BetterPostersConfigPage button.bp-stat { border: 1px solid var(--bp-line); font: inherit; font-size: .82em; cursor: pointer; }
             #BetterPostersConfigPage button.bp-stat:hover, #BetterPostersConfigPage button.bp-stat.on { background: rgba(255,255,255,.13); color: #fff; }
             #BetterPostersConfigPage .bp-missing { margin-top: 10px; max-height: 320px; overflow: auto; border: 1px solid var(--bp-line); border-radius: 12px; }
@@ -151,6 +154,8 @@
                         <div class="bp-bar" id="bpBar" hidden><i></i></div>
                         <div class="bp-stats" id="bpStats" hidden></div>
                         <div class="bp-missing" id="bpMissing" hidden></div>
+                        <div class="bp-paused" id="bpPaused" hidden><span>Lumière is <b>paused</b>: it won't change any posters.</span><button type="button" class="bp-btn primary" id="bpResume">Resume</button></div>
+                        <div class="bp-orig" id="bpOrig" hidden><span id="bpOrigText"></span><button type="button" class="bp-btn" id="bpRestore">Restore original posters</button></div>
                         <div class="bp-cover" id="bpCover" hidden><span id="bpCoverText"></span><span class="bp-cover-bar"><i id="bpCoverBar"></i></span></div>
                     </div>
 
@@ -297,6 +302,10 @@
                             </select>
                         </div>
                         <div class="bp-row">
+                            <div class="bp-row-text"><b>Shade on bright posters</b><span>Adds a soft dark shade behind the badges when the poster is bright there (white walls, sky, snow), so they stay readable. Only where it's needed.</span></div>
+                            <label class="bp-switch"><input type="checkbox" id="AdaptiveShade" /><i></i></label>
+                        </div>
+                        <div class="bp-row">
                             <div class="bp-row-text"><b>Audio &amp; subtitle languages</b><span>A row under the badges: the audio languages, then the subtitle languages (CC).</span></div>
                             <label class="bp-switch"><input type="checkbox" id="EnableLanguageBadges" /><i></i></label>
                         </div>
@@ -326,6 +335,7 @@
                             <div class="bp-row-text"><b>New titles straight away</b><span>New movies, shows and seasons (and files you upgrade, e.g. to 4K) get their poster a few seconds after Jellyfin has their details.</span></div>
                             <label class="bp-switch"><input type="checkbox" id="AutoApplyNewTitles" /><i></i></label>
                         </div>
+                        <p class="bp-desc" style="margin:14px 0 0">To keep a title's own poster, <b>lock</b> it in Jellyfin (Edit metadata → Lock this item) or give it the tag <code>lumiere-skip</code> (a show's tag covers its seasons). Lumière leaves those alone.</p>
                     </section>
 
                     <section class="bp-card bp-section" id="bp-advanced">
@@ -351,7 +361,7 @@
                 var page = document.querySelector('#BetterPostersConfigPage');
                 var form = page.querySelector('#BetterPostersConfigForm');
                 var $ = function (id) { return page.querySelector('#' + id); };
-                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles'];
+                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'AdaptiveShade', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles'];
                 var config = null, saved = '', poll = 0;
 
                 function radio(name) { var r = form.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
@@ -504,7 +514,7 @@
                     var mb = $('bpMissBtn');
                     if (mb) mb.onclick = function () { missOpen = !missOpen; show(st); };
                     missList();
-                    if (!st.running) coverage();
+                    if (!st.running) { coverage(); originals(); }
                     clearTimeout(poll);
                     if (page.isConnected && !page.classList.contains('hide')) poll = setTimeout(check, st.running ? 1200 : 8000);
                 }
@@ -518,6 +528,36 @@
                         $('bpCover').hidden = false;
                     }, function () { $('bpCover').hidden = true; });
                 }
+
+                // ── original posters: kept copies, restore, pause ──
+                var origPoll = 0;
+                function originals() {
+                    return ApiClient.getJSON(ApiClient.getUrl('BetterPosters/Originals')).then(function (o) {
+                        if (config) config.Paused = !!o.paused;
+                        $('bpPaused').hidden = !o.paused;
+                        var box = $('bpOrig');
+                        if (o.restoring) {
+                            box.hidden = false;
+                            $('bpOrigText').textContent = 'Putting the original posters back: ' + o.done + ' of ' + o.total + '…';
+                            $('bpRestore').disabled = true;
+                            clearTimeout(origPoll); origPoll = setTimeout(originals, 1200);
+                            return;
+                        }
+                        $('bpRestore').disabled = false;
+                        box.hidden = !o.kept;
+                        $('bpOrigText').textContent = o.kept.toLocaleString() + ' original poster' + (o.kept === 1 ? '' : 's') + ' kept, so they can be put back.';
+                    }, function () { $('bpOrig').hidden = true; });
+                }
+                $('bpRestore').addEventListener('click', function () {
+                    if (!confirm('Put back the poster every title had before Lumière replaced it? Lumière will be paused afterwards so they stay.')) return;
+                    fetch(ApiClient.getUrl('BetterPosters/Restore'), { method: 'POST', headers: auth() }).then(function () { setTimeout(originals, 400); });
+                });
+                $('bpResume').addEventListener('click', function () {
+                    ApiClient.getPluginConfiguration(ID).then(function (c) {
+                        c.Paused = false;
+                        return ApiClient.updatePluginConfiguration(ID, c);
+                    }).then(function () { if (config) config.Paused = false; originals(); });
+                });
 
                 // ── live preview ──
                 var pick = 0, previewTimer = 0, previewCtl = null, previewUrl = '';

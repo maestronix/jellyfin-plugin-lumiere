@@ -166,7 +166,183 @@ public sealed class PosterService : IDisposable
             return best;
         }
 
-        return With3D(item, QualityInfo.FromStreams(_mediaSourceManager.GetMediaStreams(new MediaStreamQuery { ItemId = item.Id })));
+        // a film with several versions (a 4K and a 1080p file): the best of them
+        QualityInfo? bestVersion = null;
+        foreach (var version in Versions(item))
+        {
+            bestVersion = QualityInfo.Best(bestVersion, With3D(version, QualityInfo.FromStreams(_mediaSourceManager.GetMediaStreams(new MediaStreamQuery { ItemId = version.Id }))));
+        }
+
+        return bestVersion;
+    }
+
+    /// <summary>
+    /// A film and all its other versions (a 4K and a 1080p file of the same film), main version first; just the
+    /// title itself for anything else.
+    /// </summary>
+    /// <param name="item">The title (any of the versions).</param>
+    /// <returns>The versions.</returns>
+    public IReadOnlyList<BaseItem> Versions(BaseItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item is not Video video)
+        {
+            return [item];
+        }
+
+        var main = video.PrimaryVersionId is { } primaryId && _libraryManager.GetItemById(primaryId) is Video p ? p : video;
+        var all = new List<BaseItem> { main };
+        try
+        {
+            all.AddRange(_libraryManager.GetLocalAlternateVersionIds(main).Select(id => _libraryManager.GetItemById(id)).OfType<Video>());
+            all.AddRange(_libraryManager.GetLinkedAlternateVersions(main));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NullReferenceException)
+        {
+            // version lookups failing never stop the poster
+        }
+
+        if (all.All(v => v.Id != video.Id))
+        {
+            all.Add(video);
+        }
+
+        return all.GroupBy(v => v.Id).Select(g => g.First()).ToList();
+    }
+
+    /// <summary>
+    /// Whether a title should be left alone: locked in Jellyfin ("Lock this item"), or tagged "lumiere-skip"
+    /// (on the title, its show, or its film's main version).
+    /// </summary>
+    /// <param name="item">The title.</param>
+    /// <returns>True to leave it alone.</returns>
+    public static bool LeaveAlone(BaseItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        static bool Tagged(BaseItem? i) => i?.Tags?.Any(t => string.Equals(t?.Trim(), SkipTag, StringComparison.OrdinalIgnoreCase)) == true;
+        var owner = item is Season s ? s.Series : null;
+        return item.IsLocked || Tagged(item) || Tagged(owner) || owner?.IsLocked == true;
+    }
+
+    // before a title's poster is replaced for the first time, keep a copy of the one it had
+    private void KeepOriginal(BaseItem item)
+    {
+        if (_applied.ContainsKey(item.Id))
+        {
+            return;   // its poster is already one of Lumière's
+        }
+
+        try
+        {
+            var path = item.HasImage(ImageType.Primary, 0) ? item.GetImagePath(ImageType.Primary, 0) : null;
+            if (!string.IsNullOrEmpty(path) && !path.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                Originals.Keep(item.Id, path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            _logger.LogWarning(ex, "Lumière: couldn't keep a copy of the original poster of {Name}", item.Name);
+        }
+    }
+
+    private static int s_restoring;
+    private static int s_restoreDone;
+    private static int s_restoreTotal;
+
+    /// <summary>
+    /// Gets where putting the original posters back is at.
+    /// </summary>
+    public static (bool Running, int Done, int Total) RestoreState => (Volatile.Read(ref s_restoring) == 1, Volatile.Read(ref s_restoreDone), Volatile.Read(ref s_restoreTotal));
+
+    /// <summary>
+    /// Puts every kept original poster back, and pauses Lumière so they stay (it can be resumed in the settings).
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>How many were put back, or -1 when it's already running.</returns>
+    public async Task<int> RestoreAsync(CancellationToken cancellationToken)
+    {
+        if (Interlocked.CompareExchange(ref s_restoring, 1, 0) != 0)
+        {
+            return -1;
+        }
+
+        try
+        {
+            if (Plugin.Instance is { } plugin)
+            {
+                plugin.Configuration.Paused = true;
+                plugin.SaveConfiguration();
+            }
+
+            var ids = Originals.All();
+            Volatile.Write(ref s_restoreTotal, ids.Count);
+            Volatile.Write(ref s_restoreDone, 0);
+            var restored = 0;
+            foreach (var id in ids)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var path = Originals.Get(id);
+                var item = _libraryManager.GetItemById(id);
+                if (path is not null && item is not null)
+                {
+                    await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        var mime = Path.GetExtension(path).ToLowerInvariant() switch
+                        {
+                            ".png" => "image/png",
+                            ".webp" => "image/webp",
+                            _ => "image/jpeg"
+                        };
+                        await using (var file = File.OpenRead(path))
+                        {
+                            await _providerManager.SaveImage(item, file, mime, ImageType.Primary, null, cancellationToken).ConfigureAwait(false);
+                        }
+
+                        await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
+                        _applied.TryRemove(id, out _);
+                        Originals.Forget(id);
+                        restored++;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                    {
+                        _logger.LogWarning(ex, "Lumière: couldn't put back the original poster of {Name}", item.Name);
+                    }
+                    finally
+                    {
+                        _gate.Release();
+                    }
+                }
+
+                Interlocked.Increment(ref s_restoreDone);
+            }
+
+            ScheduleSave();
+            _logger.LogInformation("Lumière: put back {Count} original posters; Lumière is paused", restored);
+            return restored;
+        }
+        finally
+        {
+            Volatile.Write(ref s_restoring, 0);
+        }
+    }
+
+    /// <summary>The tag that keeps Lumière away from a title.</summary>
+    public const string SkipTag = "lumiere-skip";
+
+    /// <summary>
+    /// Whether Lumière can make a poster for a title with these settings: seasons and collections in Studio style;
+    /// films and shows with an IMDb id, or in Studio style without one (found on TMDb by name).
+    /// </summary>
+    /// <param name="item">The title.</param>
+    /// <param name="config">The settings.</param>
+    /// <returns>True when it can.</returns>
+    public static bool Eligible(BaseItem item, PluginConfiguration config)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(config);
+        return config.Style == PosterStyle.Studio || (!StudioOnly(item) && !string.IsNullOrWhiteSpace(item.GetProviderId(MetadataProvider.Imdb)));
     }
 
     // what only the file name / Jellyfin's item says: 3D (Jellyfin's "3D format", from tags like 3D / HSBS / HOU /
@@ -322,7 +498,7 @@ public sealed class PosterService : IDisposable
                     }
                 }
 
-                bytes = QualityBadgeRenderer.ApplyBadge(bytes, quality, untagged, cfg.BadgeStyle, LanguageLine.For(quality, cfg), cfg.TintBadgeImages);
+                bytes = QualityBadgeRenderer.ApplyBadge(bytes, quality, untagged, cfg.BadgeStyle, LanguageLine.For(quality, cfg), cfg.TintBadgeImages, cfg.AdaptiveShade);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -408,7 +584,7 @@ public sealed class PosterService : IDisposable
     // the badge style only joins the key when it isn't Flat, so existing posters aren't redone after the update
     private static string StyleKey(PluginConfiguration c) => (c.Style == PosterStyle.Studio
         ? string.Join(',', "studio5", c.StudioTopTag, c.StudioLogo, c.StudioFade, c.StudioShowYear, c.EnableGenre, c.EnableRating, c.EnableAgeRating, c.Language)
-        : "btttr") + (c.BadgeStyle == BadgeStyle.Flat ? string.Empty : "," + c.BadgeStyle);
+        : "btttr") + (c.BadgeStyle == BadgeStyle.Flat ? string.Empty : "," + c.BadgeStyle) + (c.AdaptiveShade ? ",shade" : string.Empty);
 
     /// <summary>
     /// Puts the poster on one title, unless it already has this exact poster.
@@ -425,16 +601,22 @@ public sealed class PosterService : IDisposable
             return PosterResult.Skipped;
         }
 
+        // another version of a film: its main version does the work, and gives every version the poster
+        if (item is Video { PrimaryVersionId: { } mainId } && mainId != item.Id && _libraryManager.GetItemById(mainId) is Video main)
+        {
+            return await ApplyAsync(main, force, cancellationToken).ConfigureAwait(false);
+        }
+
         var config = ForItem(item, Config);
         var imdbId = item.GetProviderId(MetadataProvider.Imdb);
         var studioOnly = StudioOnly(item);
-        if ((studioOnly ? config.Style != PosterStyle.Studio : string.IsNullOrWhiteSpace(imdbId)) || !IsEnabledFor(item))
+        if (config.Paused || !Eligible(item, config) || !IsEnabledFor(item) || LeaveAlone(item))
         {
             return PosterResult.Skipped;
         }
 
         EnsureLoaded();
-        var url = studioOnly ? string.Empty : BetterPosterUrlBuilder.Build(imdbId!, config);
+        var url = studioOnly || string.IsNullOrWhiteSpace(imdbId) ? string.Empty : BetterPosterUrlBuilder.Build(imdbId, config);
         var quality = config.EnableQualityTags ? ResolveQuality(item, config) : null;
         var signature = string.Join('|', StateVersion, StyleKey(config), url, config.EnableQualityTags ? quality?.Key ?? "none" : "off");
         if (config.EnableQualityTags && quality is not null)
@@ -454,7 +636,8 @@ public sealed class PosterService : IDisposable
         }
 
 
-        if (!force && _applied.TryGetValue(item.Id, out var had) && had == signature && item.HasImage(ImageType.Primary, 0))
+        var versions = Versions(item);
+        if (!force && versions.All(v => _applied.TryGetValue(v.Id, out var had) && had == signature && v.HasImage(ImageType.Primary, 0)))
         {
             return PosterResult.Unchanged;
         }
@@ -485,10 +668,15 @@ public sealed class PosterService : IDisposable
                 return PosterResult.Failed;
             }
 
-            using var stream = new MemoryStream(bytes);
-            await _providerManager.SaveImage(item, stream, "image/jpeg", ImageType.Primary, null, cancellationToken).ConfigureAwait(false);
-            await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
-            _applied[item.Id] = signature;
+            foreach (var version in versions)
+            {
+                KeepOriginal(version);
+                using var stream = new MemoryStream(bytes);
+                await _providerManager.SaveImage(version, stream, "image/jpeg", ImageType.Primary, null, cancellationToken).ConfigureAwait(false);
+                await version.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
+                _applied[version.Id] = signature;
+            }
+
             ScheduleSave();
             return PosterResult.Updated;
         }
@@ -531,10 +719,7 @@ public sealed class PosterService : IDisposable
                 IsVirtualItem = false
             }))
             {
-                var eligible = StudioOnly(item)
-                    ? config.Style == PosterStyle.Studio
-                    : !string.IsNullOrWhiteSpace(item.GetProviderId(MetadataProvider.Imdb));
-                if (!eligible || !IsEnabledFor(item))
+                if (!Eligible(item, config) || !IsEnabledFor(item) || LeaveAlone(item) || item is Video { PrimaryVersionId: not null })
                 {
                     continue;
                 }

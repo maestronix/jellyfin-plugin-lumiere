@@ -401,6 +401,80 @@ public class QualityTests
     }
 
     [Fact]
+    public void LeaveAlone_LockedOrTagged()
+    {
+        Assert.False(BetterPosters.PosterService.LeaveAlone(new MediaBrowser.Controller.Entities.Movies.Movie { Name = "A" }));
+        Assert.True(BetterPosters.PosterService.LeaveAlone(new MediaBrowser.Controller.Entities.Movies.Movie { Name = "B", IsLocked = true }));
+        Assert.True(BetterPosters.PosterService.LeaveAlone(new MediaBrowser.Controller.Entities.Movies.Movie { Name = "C", Tags = ["Lumiere-Skip"] }));
+        Assert.False(BetterPosters.PosterService.LeaveAlone(new MediaBrowser.Controller.Entities.Movies.Movie { Name = "D", Tags = ["favourite"] }));
+    }
+
+    [Fact]
+    public void Originals_KeptOnceAndForgotten()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "lumiere-originals-" + Guid.NewGuid().ToString("N"));
+        var src = Path.Combine(Path.GetTempPath(), "folder-" + Guid.NewGuid().ToString("N") + ".jpg");
+        BetterPosters.Originals.Folder = folder;
+        try
+        {
+            File.WriteAllBytes(src, [1, 2, 3]);
+            var id = Guid.NewGuid();
+            Assert.True(BetterPosters.Originals.Keep(id, src));
+            File.WriteAllBytes(src, [9, 9, 9]);   // the poster changes later: the first copy is the one kept
+            Assert.True(BetterPosters.Originals.Keep(id, src));
+            Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(BetterPosters.Originals.Get(id)!));
+            Assert.Equal(1, BetterPosters.Originals.Count);
+            BetterPosters.Originals.Folder = folder;   // read back from disk
+            Assert.Single(BetterPosters.Originals.All());
+            BetterPosters.Originals.Forget(id);
+            Assert.Null(BetterPosters.Originals.Get(id));
+            Assert.False(BetterPosters.Originals.Keep(Guid.NewGuid(), "/nope/missing.jpg"));
+        }
+        finally
+        {
+            BetterPosters.Originals.Folder = Path.Combine(Path.GetTempPath(), "lumiere-originals-unused");
+            File.Delete(src);
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Shade_DarkensBrightPostersOnly()
+    {
+        var outDir = Environment.GetEnvironmentVariable("BP_PREVIEW_OUT") ?? Path.Combine(Path.GetTempPath(), "bp-preview");
+        Directory.CreateDirectory(outDir);
+        var q = new QualityInfo("1080p", null, false, "ATMOS");
+        float Brightness(Image<Rgba32> img)
+        {
+            double sum = 0;
+            for (var x = 0; x < img.Width; x += 4)
+            {
+                var p = img[x, 4];   // above the badges: only the shade reaches here
+                sum += p.R;
+            }
+
+            return (float)(sum / (img.Width / 4));
+        }
+
+        using var plain = new Image<Rgba32>(1000, 1500, new Rgba32(235, 228, 215));
+        QualityBadgeRenderer.Draw(plain, q);
+        using var shaded = new Image<Rgba32>(1000, 1500, new Rgba32(235, 228, 215));
+        QualityBadgeRenderer.Draw(shaded, q, shade: true);
+        plain.SaveAsJpeg(Path.Combine(outDir, "shade-off.jpg"));
+        shaded.SaveAsJpeg(Path.Combine(outDir, "shade-on.jpg"));
+        Assert.True(Brightness(shaded) < Brightness(plain) - 2);
+
+        using var dark = new Image<Rgba32>(1000, 1500, new Rgba32(20, 22, 30));
+        using var darkShaded = new Image<Rgba32>(1000, 1500, new Rgba32(20, 22, 30));
+        QualityBadgeRenderer.Draw(dark, q);
+        QualityBadgeRenderer.Draw(darkShaded, q, shade: true);
+        Assert.Equal(Brightness(dark), Brightness(darkShaded));   // dark posters: nothing added
+    }
+
+    [Fact]
     public void ThreeD_KeyAndDrawn()
     {
         var q = new QualityInfo("1080p", null, false, null);

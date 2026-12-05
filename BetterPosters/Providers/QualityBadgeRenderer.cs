@@ -37,8 +37,9 @@ public static class QualityBadgeRenderer
     /// <param name="style">How the badges look.</param>
     /// <param name="languages">The audio / subtitle language row under the badges, or null for none.</param>
     /// <param name="tintImages">Draw uploaded badge images in the style's colour.</param>
+    /// <param name="shade">A soft shade behind the badges when the poster is bright there.</param>
     /// <returns>The poster as a JPEG with the badges on it.</returns>
-    public static byte[] ApplyBadge(byte[] posterBytes, QualityInfo quality, byte[]? untaggedBytes = null, BadgeStyle style = BadgeStyle.Flat, LanguageLine? languages = null, bool tintImages = false)
+    public static byte[] ApplyBadge(byte[] posterBytes, QualityInfo quality, byte[]? untaggedBytes = null, BadgeStyle style = BadgeStyle.Flat, LanguageLine? languages = null, bool tintImages = false, bool shade = false)
     {
         ArgumentNullException.ThrowIfNull(posterBytes);
         ArgumentNullException.ThrowIfNull(quality);
@@ -60,7 +61,7 @@ public static class QualityBadgeRenderer
                 }
             }
 
-            Draw(image, quality, below, style, languages, tintImages);
+            Draw(image, quality, below, style, languages, tintImages, shade);
         }
 
         using var output = new MemoryStream();
@@ -77,7 +78,8 @@ public static class QualityBadgeRenderer
     /// <param name="style">How the badges look.</param>
     /// <param name="languages">The audio / subtitle language row under the badges, or null for none.</param>
     /// <param name="tintImages">Draw uploaded badge images in the style's colour.</param>
-    public static void Draw(Image<Rgba32> image, QualityInfo quality, int below = 0, BadgeStyle style = BadgeStyle.Flat, LanguageLine? languages = null, bool tintImages = false)
+    /// <param name="shade">A soft shade behind the badges when the poster is bright there (not with Glass, which has its own plate).</param>
+    public static void Draw(Image<Rgba32> image, QualityInfo quality, int below = 0, BadgeStyle style = BadgeStyle.Flat, LanguageLine? languages = null, bool tintImages = false, bool shade = false)
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(quality);
@@ -134,6 +136,11 @@ public static class QualityBadgeRenderer
         var editionH = edition is null ? 0 : 8.5f * s;
         var centerY = top + (rowHeight / 2f);
         var x = (image.Width - total) / 2f;
+
+        if (shade && style != BadgeStyle.Glass)
+        {
+            Shade(image, x - (10 * s), top - (5 * s), total + (20 * s), rowHeight + editionH + (10 * s), s);
+        }
 
         if (style == BadgeStyle.Glass)
         {
@@ -221,6 +228,43 @@ public static class QualityBadgeRenderer
             var rowBottom = top + rowHeight + editionH + (style == BadgeStyle.Glass ? PlatePadY * s : 0);
             DrawLanguages(image, languages, rowBottom + (4 * s), image.Width / DesignWidth, style);
         }
+    }
+
+    // bright artwork under the badges (white walls, sky, snow): a soft dark cloud behind them, as dark as needed
+    private static void Shade(Image<Rgba32> image, float x, float y, float w, float h, float s)
+    {
+        var rect = new Rectangle((int)Math.Floor(x), (int)Math.Floor(y), (int)Math.Ceiling(w), (int)Math.Ceiling(h));
+        rect.Intersect(new Rectangle(0, 0, image.Width, image.Height));
+        if (rect.Width < 4 || rect.Height < 4)
+        {
+            return;
+        }
+
+        double sum = 0;
+        var n = 0;
+        for (var yy = rect.Top; yy < rect.Bottom; yy += 3)
+        {
+            for (var xx = rect.Left; xx < rect.Right; xx += 3)
+            {
+                var p = image[xx, yy];
+                sum += ((0.2126 * p.R) + (0.7152 * p.G) + (0.0722 * p.B)) / 255.0;
+                n++;
+            }
+        }
+
+        var brightness = n == 0 ? 0 : sum / n;
+        if (brightness < 0.5)
+        {
+            return;   // dark enough already: nothing added
+        }
+
+        var strength = (float)Math.Clamp((brightness - 0.5) / 0.35, 0.25, 1.0);
+        var pad = (int)Math.Ceiling(14 * s);
+        using var cloud = new Image<Rgba32>(rect.Width + (2 * pad), rect.Height + (2 * pad));
+        cloud.Mutate(c => c
+            .Fill(Color.FromRgba(0, 0, 0, (byte)(150 * strength)), RoundedRect(pad, pad, rect.Width, rect.Height, rect.Height / 2f))
+            .GaussianBlur(Math.Max(1f, 7f * s)));
+        image.Mutate(c => c.DrawImage(cloud, new Point(rect.X - pad, rect.Y - pad), 1f));
     }
 
     // the poster under rect, blurred: blurs a wider area and cuts rect out of it, so a small rect can take a

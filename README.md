@@ -76,6 +76,9 @@ That's it. New titles get posters straight away and the rest of the library is d
 > [!IMPORTANT]
 > Requires **Jellyfin 12.x**. If you use Better Posters, uninstall it first so the two don't fight over the same posters.
 
+> [!NOTE]
+> Lumière keeps a copy of every poster it replaces, so you can put your originals back any time with one button. Want to keep a title's own poster? Lock it in Jellyfin or tag it `lumiere-skip`.
+
 <details>
 <summary><b>Manual install</b></summary>
 <br />
@@ -192,10 +195,20 @@ They come from the file name, because the video itself doesn't say:
 </details>
 
 <details>
-<summary><b>How do I go back to normal posters?</b></summary>
+<summary><b>How do I go back to my old posters?</b></summary>
 <br />
 
-Uninstall Lumière, then on each library run **Refresh metadata** with **Replace existing images** ticked.
+Lumière keeps a copy of each title's poster before it replaces it for the first time, including `folder.jpg` / `poster.jpg` you made yourself. Press <kbd>Restore original posters</kbd> on the status card to put them all back; Lumière pauses so they stay, and <kbd>Resume</kbd> turns it back on.
+
+Posters replaced by versions before 1.1.66 weren't kept. For those, uninstall Lumière and run **Refresh metadata** with **Replace existing images** ticked on each library.
+
+</details>
+
+<details>
+<summary><b>How do I keep my own poster for some titles?</b></summary>
+<br />
+
+**Lock** the title in Jellyfin (Edit metadata → Lock this item) or give it the tag `lumiere-skip`. A show's tag covers its seasons. Lumière leaves those alone.
 
 </details>
 

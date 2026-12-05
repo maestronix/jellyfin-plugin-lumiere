@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Fixes and features from your feedback on Reddit and GitHub. Thanks everyone who reported things!
+
+### Added
+- **Your original posters are kept**: before Lumière replaces a title's poster for the first time, it keeps a copy of the one it had (including folder.jpg / poster.jpg you made yourself). **Restore original posters** on the status card puts them all back and pauses Lumière so they stay; **Resume** turns it back on. Posters replaced before this version can't be restored this way.
+- **Leave titles alone**: Lumière skips titles you've **locked** in Jellyfin (Edit metadata → Lock this item) and titles tagged **lumiere-skip** (a show's tag covers its seasons).
+- **Shade on bright posters** (Badges, off by default): a soft dark shade behind the badges when the poster is bright there, so they stay readable on white or light artwork.
+- **Titles with no TMDb or IMDb id** (e.g. anime with AniDB / AniList metadata) are found on TMDb by their name and year in Studio style.
+
+### Fixed
+- **Movies with several versions** (e.g. a 4K and a 1080p file): every version now gets the poster (no more blank entries), and the badges show the best version.
+- **Collections** (and any title TMDb has no logo for) use the logo the title already has in Jellyfin, so collection posters get their logo instead of the name in text.
+
 ## [1.1.65] - 2026-12-04
 
 ### Added
