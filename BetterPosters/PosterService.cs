@@ -224,8 +224,11 @@ public sealed class PosterService : IDisposable
         return item.IsLocked || Tagged(item) || Tagged(owner) || owner?.IsLocked == true;
     }
 
-    // before a title's poster is replaced for the first time, keep a copy of the one it had
-    private void KeepOriginal(BaseItem item)
+    /// <summary>
+    /// Before a title's poster is replaced for the first time, keeps a copy of the one it had.
+    /// </summary>
+    /// <param name="item">The title.</param>
+    public void KeepOriginal(BaseItem item)
     {
         if (_applied.ContainsKey(item.Id))
         {

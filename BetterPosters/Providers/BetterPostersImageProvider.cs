@@ -157,6 +157,12 @@ public class BetterPostersImageProvider : IRemoteImageProvider, IHasOrder
         var response = new HttpResponseMessage(status);
         if (bytes is not null)
         {
+            // Jellyfin is about to save this over the title's poster: keep the one it has first
+            foreach (var version in _posters.Versions(item))
+            {
+                _posters.KeepOriginal(version);
+            }
+
             response.Content = new ByteArrayContent(bytes);
             response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
         }
