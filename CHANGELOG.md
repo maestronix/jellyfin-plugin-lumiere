@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.73] - 2026-12-06
+
 ### Changed
 - **Shade on bright posters** now looks like a streaming app: a soft fade from the top edge, darkest at the very top and gone just under the badges, across the whole width. No more dark blob behind the badges. It still only appears on bright tops, as strong as needed.
 
