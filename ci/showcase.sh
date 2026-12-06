@@ -45,6 +45,7 @@ film() {
   echo "$folder: $(/usr/lib/jellyfin-ffmpeg/ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,channels,color_transfer:stream_tags=language,title -of compact "$dir/$file" | tr '\n' ' ')"
 }
 
+film "Triple Frontier (2019)" "Triple Frontier (2019).mkv" tt7737786 "Triple Frontier" 2019 3840x2160 1 eac3 5.1 "Dolby Atmos" eng "" ""
 film "The Dark Knight (2008)" "The Dark Knight (2008).mkv" tt0468569 "The Dark Knight" 2008 3840x2160 1 truehd 5.1 "Dolby TrueHD" eng "" ""
 film "Dune (2021)" "Dune (2021) {edition-IMAX}.mkv" tt1160419 "Dune" 2021 3840x2160 1 eac3 5.1 "Dolby Atmos" eng "" ""
 film "Spider-Man Across the Spider-Verse (2023)" "Spider-Man Across the Spider-Verse (2023).mkv" tt9362722 "Spider-Man: Across the Spider-Verse" 2023 3840x2160 1 dca 5.1 "DTS-HD MA + DTS:X" eng "" ""
@@ -114,6 +115,9 @@ shots = [
     ('5', 'Oppenheimer', dict(EnableLanguageBadges=True, EnableRating=True, EnableAgeRating=True)),
     ('6', 'Parasite', dict(Language='Original', ChannelBadges='OnlyOther', EnableLanguageBadges=True, StudioShowYear=True, EnableGenre=True)),
 ]
+import os
+if os.environ.get('SHOWCASE_SET') == 'shade':
+    shots = [('1', 'Triple Frontier', dict(StudioShowYear=True, EnableGenre=True)), ('2', 'Triple Frontier', dict(StudioShowYear=True, EnableGenre=True, AdaptiveShade=True))]
 for n, name, extra in shots:
     item = items.get(name)
     if not item:
@@ -138,8 +142,11 @@ from PIL import Image, ImageDraw, ImageFont
 out, fonts = sys.argv[1], sys.argv[2]
 labels = ['btttr.cc style', 'Studio · everything on', 'DTS:X · channels', 'Edition', 'Audio & subtitle languages', 'Original logo language']
 W, H, GAP, PAD, R = 600, 900, 36, 48, 26
+if os.environ.get('SHOWCASE_SET') == 'shade':
+    labels = ['Shade off', 'Shade on']
 font = ImageFont.truetype(os.path.join(fonts, 'FunnelSans-700.ttf'), 30)
-strip = Image.new('RGB', (PAD * 2 + W * 6 + GAP * 5, PAD + H + 34 + 40 + PAD - 10), (12, 12, 15))
+count = len([1 for i in range(6) if os.path.exists(f'{out}/poster-{i + 1}.jpg')])
+strip = Image.new('RGB', (PAD * 2 + W * count + GAP * (count - 1), PAD + H + 34 + 40 + PAD - 10), (12, 12, 15))
 d = ImageDraw.Draw(strip)
 for i in range(6):
     p = f'{out}/poster-{i + 1}.jpg'

@@ -230,7 +230,9 @@ public static class QualityBadgeRenderer
         }
     }
 
-    // bright artwork under the badges (white walls, sky, snow): a soft dark cloud behind them, as dark as needed
+    // bright artwork under the badges (white walls, sky, snow): a soft fade from the top edge, darkest at the very
+    // top and gone just under the badges, across the whole width - like the dimmed top of a streaming app's
+    // artwork, not a box or a blob. Only on bright tops, and only as strong as the brightness needs.
     private static void Shade(Image<Rgba32> image, float x, float y, float w, float h, float s)
     {
         var rect = new Rectangle((int)Math.Floor(x), (int)Math.Floor(y), (int)Math.Ceiling(w), (int)Math.Ceiling(h));
@@ -253,18 +255,27 @@ public static class QualityBadgeRenderer
         }
 
         var brightness = n == 0 ? 0 : sum / n;
-        if (brightness < 0.5)
+        if (brightness < 0.42)
         {
             return;   // dark enough already: nothing added
         }
 
-        var strength = (float)Math.Clamp((brightness - 0.5) / 0.35, 0.25, 1.0);
-        var pad = (int)Math.Ceiling(14 * s);
-        using var cloud = new Image<Rgba32>(rect.Width + (2 * pad), rect.Height + (2 * pad));
-        cloud.Mutate(c => c
-            .Fill(Color.FromRgba(0, 0, 0, (byte)(150 * strength)), RoundedRect(pad, pad, rect.Width, rect.Height, rect.Height / 2f))
-            .GaussianBlur(Math.Max(1f, 7f * s)));
-        image.Mutate(c => c.DrawImage(cloud, new Point(rect.X - pad, rect.Y - pad), 1f));
+        // 0.42 (mid grey) -> a light touch; 0.8+ (near white) -> 62 % black at the very top edge
+        var strength = (float)Math.Clamp((brightness - 0.42) / 0.38, 0.0, 1.0);
+        var top = 0.22f + (0.40f * strength);
+        var end = Math.Min(image.Height, rect.Bottom + (26 * s));
+        byte A(float k) => (byte)Math.Round(255 * top * k);
+        image.Mutate(c => c.Fill(
+            new LinearGradientBrush(
+                new PointF(0, 0),
+                new PointF(0, end),
+                GradientRepetitionMode.None,
+                new ColorStop(0f, Color.FromRgba(0, 0, 0, A(1f))),
+                new ColorStop(0.3f, Color.FromRgba(0, 0, 0, A(0.78f))),
+                new ColorStop(0.55f, Color.FromRgba(0, 0, 0, A(0.45f))),
+                new ColorStop(0.8f, Color.FromRgba(0, 0, 0, A(0.15f))),
+                new ColorStop(1f, Color.FromRgba(0, 0, 0, 0))),
+            new RectangleF(0, 0, image.Width, end)));
     }
 
     // the poster under rect, blurred: blurs a wider area and cuts rect out of it, so a small rect can take a

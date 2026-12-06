@@ -4,6 +4,10 @@ name: README showcase
 # "showcase" branch to look at before it goes into the README.
 on:
   workflow_dispatch:
+    inputs:
+      set:
+        description: "readme (six posters) or shade (Triple Frontier with the shade off and on)"
+        default: readme
 
 permissions:
   contents: write
@@ -25,7 +29,7 @@ jobs:
       - name: Showcase
         run: |
           python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
-          bash ci/showcase.sh dist/lumiere.zip showcase
+          SHOWCASE_SET="${{ inputs.set }}" bash ci/showcase.sh dist/lumiere.zip showcase
       - name: Save (branch "showcase")
         if: always()
         run: |
