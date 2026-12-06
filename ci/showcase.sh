@@ -45,7 +45,7 @@ film() {
   echo "$folder: $(/usr/lib/jellyfin-ffmpeg/ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,channels,color_transfer:stream_tags=language,title -of compact "$dir/$file" | tr '\n' ' ')"
 }
 
-film "Triple Frontier (2019)" "Triple Frontier (2019).mkv" tt1700845 "Triple Frontier" 2019 3840x2160 1 eac3 5.1 "Dolby Atmos" eng "" ""
+film "Triple Frontier (2019)" "Triple Frontier (2019).mkv" tt1488606 "Triple Frontier" 2019 3840x2160 1 eac3 5.1 "Dolby Atmos" eng "" ""
 film "The Dark Knight (2008)" "The Dark Knight (2008).mkv" tt0468569 "The Dark Knight" 2008 3840x2160 1 truehd 5.1 "Dolby TrueHD" eng "" ""
 film "Dune (2021)" "Dune (2021) {edition-IMAX}.mkv" tt1160419 "Dune" 2021 3840x2160 1 eac3 5.1 "Dolby Atmos" eng "" ""
 film "Spider-Man Across the Spider-Verse (2023)" "Spider-Man Across the Spider-Verse (2023).mkv" tt9362722 "Spider-Man: Across the Spider-Verse" 2023 3840x2160 1 dca 5.1 "DTS-HD MA + DTS:X" eng "" ""
