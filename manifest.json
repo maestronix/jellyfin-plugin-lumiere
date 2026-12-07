@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/ushereats/jellyfin-plugin-lumiere/main/Assets/Catalog.png",
         "versions": [
             {
+                "version": "1.1.77.0",
+                "changelog": "\n### Added\n- **Backdrops** (new Backdrops & episodes section, off by default): TMDb's best backdrop with no text on it, in 4K when there is one, for movies, shows and collections. A backdrop is only ever replaced by a bigger one. Optional soft fade on the left and bottom so Jellyfin's logo and details stay readable, and 1 to 5 backdrops per title. Thanks @mathieuletyrant for #11!\n- **Episode thumbnails** (off by default): a clean 1920 \u00d7 1080 still from TMDb for every episode in place of a random frame, the show's backdrop when TMDb has no still. Optional title card: \"S1 \u00b7 E3\" and the episode's title, with the library language's letters (French \"\u00c9\", Spanish \"T\"...). Thanks @mathieuletyrant for #12!\n- Both keep the images they replace: **Restore original images** puts backdrops and episode thumbnails back too, and locked or `lumiere-skip` titles are left alone.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.77/lumiere_1.1.77.0.zip",
+                "checksum": "a7e94bfa821c8faf968bc75b85a709bb",
+                "timestamp": "2026-12-07T08:05:06Z"
+            },
+            {
                 "version": "1.1.75.0",
                 "changelog": "\n### Added\n- **Prefer my Jellyfin logo** (Look): uses the logo picked for a title in Jellyfin (Edit images \u2192 Logo) before TMDb's. TMDb can't tell regional logos apart (France / Qu\u00e9bec, Spain / Latin America), so this lets you pick the right one. Thanks @kampirrin22 and @Nihimia for #10!\n- **Large posters (2000 \u00d7 3000)** (Look, Studio style): sharper posters for 4K TVs. Suggested by @mathieuletyrant in #11.",
                 "targetAbi": "12.0.0.0",
@@ -39,14 +47,6 @@
                 "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.70/lumiere_1.1.70.0.zip",
                 "checksum": "c24743e6fc965b338beb0316501fcd52",
                 "timestamp": "2026-12-05T23:24:32Z"
-            },
-            {
-                "version": "1.1.65.0",
-                "changelog": "\n### Added\n- **Match my images to the badge style**: a switch under Your own badge images that draws uploaded logos as white marks (chrome with Metallic), so colour logos match the built-in badges. Logos on a transparent background keep their exact shape; logos on a solid background use their light or dark parts. Off by default, and your images are never changed.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.65/lumiere_1.1.65.0.zip",
-                "checksum": "082926a75c791892c9f61b90aebb3e54",
-                "timestamp": "2026-12-04T12:40:38Z"
             }
         ]
     }
