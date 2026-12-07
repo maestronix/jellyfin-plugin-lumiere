@@ -4,8 +4,9 @@
 
 ### Studio-style posters for Jellyfin, with badges that tell the truth.
 
-Clean artwork, the title's own logo, and quality badges read from the file you actually have.
+Clean artwork, the title's own logo, and quality badges read from the file you actually have. Plus 4K backdrops and clean episode thumbnails if you want them.
 
+[![Active servers](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fushereats%2Fjellyfin-plugin-lumiere%2Fstats%2Fservers.json&style=flat-square&logo=jellyfin&logoColor=F43F5E&cacheSeconds=3600)](#faq)
 [![Release](https://img.shields.io/github/v/release/ushereats/jellyfin-plugin-lumiere?style=flat-square&logo=github&logoColor=F43F5E&label=Release&color=F43F5E)](https://github.com/ushereats/jellyfin-plugin-lumiere/releases/latest)
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-12.x-00A4DC?style=flat-square&logo=jellyfin&logoColor=00A4DC)](https://jellyfin.org)
 [![License](https://img.shields.io/github/license/ushereats/jellyfin-plugin-lumiere?style=flat-square&label=License&color=14B8A6)](./LICENSE.md)
@@ -54,6 +55,20 @@ Clean artwork, the title's own logo, and quality badges read from the file you a
       Three badge styles, your own badge images, channels, editions, and audio & subtitle languages. All optional.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <h3>4K backdrops</h3>
+      TMDb's best textless backdrop, 4K when there is one, with an optional soft fade. Never swapped for a smaller one.
+    </td>
+    <td valign="top">
+      <h3>Episode thumbnails</h3>
+      A clean 1080p still for every episode in place of a random frame, with an optional "S1 · E3" title card.
+    </td>
+    <td valign="top">
+      <h3>Undo anytime</h3>
+      Every image it replaces is kept. One button puts them all back. Lock a title or tag it <code>lumiere-skip</code> to keep it as is.
+    </td>
+  </tr>
 </table>
 
 <br />
@@ -77,7 +92,10 @@ That's it. New titles get posters straight away and the rest of the library is d
 > Requires **Jellyfin 12.x**. If you use Better Posters, uninstall it first so the two don't fight over the same posters.
 
 > [!NOTE]
-> Lumière keeps a copy of every poster it replaces, so you can put your originals back any time with one button. Want to keep a title's own poster? Lock it in Jellyfin or tag it `lumiere-skip`.
+> Lumière keeps a copy of every image it replaces, so you can put your originals back any time with one button. Want to keep a title's own poster? Lock it in Jellyfin or tag it `lumiere-skip`.
+
+> [!TIP]
+> Backdrops and episode thumbnails are off by default. Turn them on under **Backdrops & episodes** in the settings.
 
 <details>
 <summary><b>Manual install</b></summary>
@@ -140,6 +158,9 @@ Lumière started as a fork of [Better Posters](https://github.com/neurekadev/bet
 | **Artwork** | btttr.cc posters | Clean TMDb artwork + logo, or btttr.cc |
 | **Logo language** | One | 17, each title's original, or each library's own |
 | **Seasons & collections** | — | Their own posters |
+| **Backdrops** | — | TMDb's best textless backdrop, up to 4K |
+| **Episode thumbnails** | — | Clean 1080p stills with an optional title card |
+| **Keep originals & restore** | — | ✓ |
 | **Live preview** | — | ✓ |
 | **Every Jellyfin app** | ✓ | ✓ (badges are part of the image) |
 
@@ -162,6 +183,8 @@ Everything lives in **Dashboard → Plugins → Lumière**.
 | **Backdrops** | Off / on · TMDb's best textless backdrop, 4K when there is one, never swapped for a smaller one · soft fade · 1 to 5 per title |
 | **Episode thumbnails** | Off / on · clean 1920 × 1080 stills from TMDb · optional title card ("S1 · E3" + episode title, in the library's language) |
 | **Libraries** | All movie and show libraries, or the ones you pick |
+| **Updating** | New titles straight away (on / off) · everything else nightly at 4 AM |
+| **Keep as is** | Lock a title or tag it `lumiere-skip` · <kbd>Restore original images</kbd> · pause / resume |
 | **TMDb key** | Optional, Jellyfin's own is used when empty |
 
 The settings page also shows how many of your titles have Lumière posters and a live progress card for each run. If a title gets no poster, click **no poster found** to see why.
@@ -169,6 +192,40 @@ The settings page also shows how many of your titles have Lumière posters and a
 <br />
 
 ## FAQ
+
+<details>
+<summary><b>Where do the images come from?</b></summary>
+<br />
+
+- **Studio posters:** TMDb's highest-rated poster with no text on it, plus the title's logo from TMDb in your language (or your Jellyfin logo). No textless poster? Seasons use their show's, anything else gets TMDb's official poster with just the badges added.
+- **btttr.cc posters:** ready-made from btttr.cc, with the badges added.
+- **Backdrops:** TMDb's textless backdrops, biggest first (4K, then 1440p, then 1080p), then the best rated.
+- **Episode thumbnails:** TMDb's still for that episode, or the show's backdrop when there is none.
+- **Badges:** your files, never a database.
+
+TMDb is used because Jellyfin already uses it for your metadata, it marks which artwork has no text, and it has posters, logos, backdrops and episode stills in one place. Its ratings often come from only a few votes, so if a poster looks off, a better one can be voted up on [TMDb](https://www.themoviedb.org).
+
+</details>
+
+<details>
+<summary><b>How do backdrops and episode thumbnails work?</b></summary>
+<br />
+
+**Backdrops:** each movie, show and collection gets TMDb's biggest textless backdrop. Your current one is only replaced if TMDb's is bigger, and anything over 4K is scaled to 3840 wide. The optional fade darkens the left and bottom a little so Jellyfin's logo stays readable.
+
+**Episode thumbnails:** TMDb's still is cropped to 1920 × 1080 (4:3 stills fill the frame, no black bars). The title card adds a soft fade, "S1 · E3" in the library's language (French "É", Spanish "T", German "F"…) and the episode's name. They're kept at 1080p since they show as small cards even on a TV.
+
+New titles and episodes get them a few seconds after they arrive; the rest is done nightly. Only what changed is redone.
+
+</details>
+
+<details>
+<summary><b>What does "active servers" mean?</b></summary>
+<br />
+
+Each Jellyfin server downloads a release once when it updates, so the badge shows the most downloaded release of the last 30 days. It's an estimate from GitHub's download counts: the plugin sends nothing back.
+
+</details>
 
 <details>
 <summary><b>A title has no poster</b></summary>

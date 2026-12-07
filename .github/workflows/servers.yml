@@ -1,0 +1,43 @@
+name: Active servers badge
+
+# Estimates how many Jellyfin servers run Lumière for the README badge. Each server downloads a release once when it
+# updates, so the most-downloaded release of the last 30 days is about the number of active servers (the newest
+# release alone reads low for its first few days, while servers are still updating to it).
+# The count goes to the "stats" branch so main gets no commits from it.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  count:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Count
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/releases?per_page=100" > releases.json
+          python3 - <<'PY'
+          import json, datetime
+          now = datetime.datetime.now(datetime.timezone.utc)
+          best = 0
+          for r in json.load(open("releases.json")):
+              published = datetime.datetime.fromisoformat(r["published_at"].replace("Z", "+00:00"))
+              if (now - published).days <= 30:
+                  best = max(best, sum(a["download_count"] for a in r["assets"] if a["name"].endswith(".zip")))
+          json.dump({"schemaVersion": 1, "label": "active servers", "message": f"{best:,}", "color": "F43F5E"}, open("servers.json", "w"))
+          print(best)
+          PY
+      - name: Publish
+        run: |
+          git init -q out && cd out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp ../servers.json .
+          git add servers.json
+          git commit -qm "active servers: $(python3 -c "import json; print(json.load(open('servers.json'))['message'])")"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:stats
