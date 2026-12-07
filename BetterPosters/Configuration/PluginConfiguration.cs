@@ -290,6 +290,34 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool LargePosters { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether films, shows and collections get TMDb's best textless backdrop (4K when
+    /// there is one). A backdrop is only replaced by a wider one.
+    /// </summary>
+    public bool EnableBackdrops { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether backdrops get a soft dark fade on the left and bottom, so the text
+    /// Jellyfin puts over them stays readable.
+    /// </summary>
+    public bool BackdropFade { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets how many backdrops each title gets (1 to 5).
+    /// </summary>
+    public int BackdropCount { get; set; } = 1;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether episodes get a clean 1920 x 1080 thumbnail from TMDb (the show's
+    /// backdrop when TMDb has no still).
+    /// </summary>
+    public bool EnableEpisodeCards { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether episode thumbnails get a title card: "S1 · E3" and the episode's name.
+    /// </summary>
+    public bool EpisodeTitleCard { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value indicating whether Lumière leaves every poster alone (set after restoring the originals).
     /// </summary>
     public bool Paused { get; set; }

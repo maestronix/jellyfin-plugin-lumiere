@@ -796,6 +796,123 @@ public sealed class StudioPosterBuilder
         return null;
     }
 
+    /// <summary>
+    /// The best textless backdrops TMDb has for a film, show or collection: at least 1920 wide, the widest (4K)
+    /// first, then the best voted.
+    /// </summary>
+    /// <param name="item">The film, show or collection.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="config">The settings.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The backdrops: TMDb path and width.</returns>
+    public async Task<IReadOnlyList<(string Path, int Width)>> BestBackdropsAsync(BaseItem item, int count, PluginConfiguration config, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(config);
+        var key = ApiKey(config);
+        if (key is null)
+        {
+            return [];
+        }
+
+        var k = Uri.EscapeDataString(key);
+        string? list;
+        if (item is BoxSet)
+        {
+            var cid = item.GetProviderId(MetadataProvider.TmdbCollection) ?? item.GetProviderId(MetadataProvider.Tmdb);
+            list = string.IsNullOrWhiteSpace(cid) ? null : $"{Api}collection/{Uri.EscapeDataString(cid)}/images?api_key={k}&include_image_language=null";
+        }
+        else
+        {
+            var kind = item is Series ? "tv" : "movie";
+            var id = await TmdbIdAsync(item, kind, key, cancellationToken).ConfigureAwait(false);
+            list = id is null ? null : $"{Api}{kind}/{id}/images?api_key={k}&include_image_language=null";
+        }
+
+        if (list is null)
+        {
+            return [];
+        }
+
+        using var doc = await _tmdb.GetJsonAsync(list, cancellationToken).ConfigureAwait(false);
+        return Ranked(doc, "backdrops", 1920, textlessOnly: true).Take(Math.Clamp(count, 1, 5)).ToList();
+    }
+
+    /// <summary>
+    /// The best still TMDb has for an episode (the widest, then the best voted), or null.
+    /// </summary>
+    /// <param name="episode">The episode.</param>
+    /// <param name="config">The settings.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The TMDb path, or null.</returns>
+    public async Task<string?> BestStillAsync(Episode episode, PluginConfiguration config, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(episode);
+        ArgumentNullException.ThrowIfNull(config);
+        var key = ApiKey(config);
+        if (key is null || episode.Series is not { } show || episode.IndexNumber is not { } e)
+        {
+            return null;
+        }
+
+        var season = episode.ParentIndexNumber ?? episode.Season?.IndexNumber ?? 1;
+        var id = await TmdbIdAsync(show, "tv", key, cancellationToken).ConfigureAwait(false);
+        if (id is null)
+        {
+            return null;
+        }
+
+        using var doc = await _tmdb.GetJsonAsync(
+            $"{Api}tv/{id}/season/{season.ToString(CultureInfo.InvariantCulture)}/episode/{e.ToString(CultureInfo.InvariantCulture)}/images?api_key={Uri.EscapeDataString(key)}",
+            cancellationToken).ConfigureAwait(false);
+        return Ranked(doc, "stills", 0, textlessOnly: false).Select(r => r.Path).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Downloads a TMDb image at its full size.
+    /// </summary>
+    /// <param name="path">The TMDb path ("/abc.jpg").</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The bytes, or null.</returns>
+    public Task<byte[]?> DownloadAsync(string path, CancellationToken cancellationToken)
+        => _tmdb.GetImageAsync($"{Images}original{path}", cancellationToken);
+
+    // images of a TMDb list, widest first then best voted, skipping anything narrower than minWidth
+    private static IEnumerable<(string Path, int Width)> Ranked(JsonDocument? doc, string list, int minWidth, bool textlessOnly)
+    {
+        if (doc is null || !doc.RootElement.TryGetProperty(list, out var arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var found = new List<(string Path, int Width, double Vote)>();
+        foreach (var img in arr.EnumerateArray())
+        {
+            if (!img.TryGetProperty("file_path", out var fp) || fp.GetString() is not { Length: > 0 } path)
+            {
+                continue;
+            }
+
+            if (textlessOnly && img.TryGetProperty("iso_639_1", out var lang) && lang.ValueKind == JsonValueKind.String && !string.IsNullOrEmpty(lang.GetString()))
+            {
+                continue;
+            }
+
+            var width = img.TryGetProperty("width", out var w) && w.TryGetInt32(out var wv) ? wv : 0;
+            if (width < minWidth)
+            {
+                continue;
+            }
+
+            var vote = img.TryGetProperty("vote_average", out var v) && v.TryGetDouble(out var vv) ? vv : 0;
+            found.Add((path, width, vote));
+        }
+
+        // 4K before 1440p before 1080p; within a size, the best voted
+        return found.OrderByDescending(f => f.Width >= 3840 ? 3 : f.Width >= 2560 ? 2 : 1).ThenByDescending(f => f.Vote).ThenByDescending(f => f.Width)
+            .Select(f => (f.Path, f.Width));
+    }
+
     // the plugin's own key, else the one Jellyfin's built-in TMDb plugin uses (its settings, or its built-in key)
     private static string? ApiKey(PluginConfiguration config)
     {

@@ -19,6 +19,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<TmdbClient>();
         serviceCollection.AddSingleton<StudioPosterBuilder>();
         serviceCollection.AddSingleton<PosterService>();
+        serviceCollection.AddSingleton<ExtraArtService>();
         serviceCollection.AddSingleton<IRemoteImageProvider, BetterPostersImageProvider>();
         serviceCollection.AddHostedService<NewTitleWatcher>();
         serviceCollection.AddSingleton<IScheduledTask, BetterPostersUpdateTask>();

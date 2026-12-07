@@ -52,7 +52,16 @@ public static class Originals
     /// <param name="itemId">The title.</param>
     /// <param name="currentPoster">The file of its current poster.</param>
     /// <returns>True when a copy was made (or already exists).</returns>
-    public static bool Keep(Guid itemId, string? currentPoster)
+    public static bool Keep(Guid itemId, string? currentPoster) => Keep(itemId.ToString("N"), currentPoster);
+
+    /// <summary>
+    /// Keeps a copy of an image under a key: the title's id for its poster (or episode thumbnail),
+    /// "id:backdrop:N" for its backdrops.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="currentPoster">The file of the image it has now.</param>
+    /// <returns>True when a copy was made (or already exists).</returns>
+    public static bool Keep(string key, string? currentPoster)
     {
         if (string.IsNullOrEmpty(currentPoster) || !File.Exists(currentPoster))
         {
@@ -62,14 +71,13 @@ public static class Originals
         lock (Lock)
         {
             var index = Index();
-            var key = itemId.ToString("N");
             if (index.ContainsKey(key))
             {
                 return true;
             }
 
             Directory.CreateDirectory(Folder);
-            var name = key + Path.GetExtension(currentPoster).ToLowerInvariant();
+            var name = key.Replace(':', '-') + Path.GetExtension(currentPoster).ToLowerInvariant();
             File.Copy(currentPoster, Path.Combine(Folder, name), true);
             index[key] = name;
             SaveIndex();
@@ -82,11 +90,18 @@ public static class Originals
     /// </summary>
     /// <param name="itemId">The title.</param>
     /// <returns>The path, or null.</returns>
-    public static string? Get(Guid itemId)
+    public static string? Get(Guid itemId) => Get(itemId.ToString("N"));
+
+    /// <summary>
+    /// The kept copy under a key: its file, or null.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <returns>The path, or null.</returns>
+    public static string? Get(string key)
     {
         lock (Lock)
         {
-            return Index().TryGetValue(itemId.ToString("N"), out var name) && File.Exists(Path.Combine(Folder, name))
+            return Index().TryGetValue(key, out var name) && File.Exists(Path.Combine(Folder, name))
                 ? Path.Combine(Folder, name)
                 : null;
         }
@@ -105,15 +120,32 @@ public static class Originals
     }
 
     /// <summary>
+    /// Every key with a kept copy ("id" for posters and episode thumbnails, "id:backdrop:N" for backdrops).
+    /// </summary>
+    /// <returns>The keys.</returns>
+    public static IReadOnlyList<string> AllKeys()
+    {
+        lock (Lock)
+        {
+            return Index().Keys.ToList();
+        }
+    }
+
+    /// <summary>
     /// Forgets a title's kept original (after it was put back), deleting the copy.
     /// </summary>
     /// <param name="itemId">The title.</param>
-    public static void Forget(Guid itemId)
+    public static void Forget(Guid itemId) => Forget(itemId.ToString("N"));
+
+    /// <summary>
+    /// Forgets the copy kept under a key, deleting it.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    public static void Forget(string key)
     {
         lock (Lock)
         {
             var index = Index();
-            var key = itemId.ToString("N");
             if (!index.Remove(key, out var name))
             {
                 return;

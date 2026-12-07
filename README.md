@@ -159,6 +159,8 @@ Everything lives in **Dashboard → Plugins → Lumière**.
 | **Language** | 17 languages · Original · Library |
 | **Logo** | TMDb's, or **prefer my Jellyfin logo** (pick the right regional logo in Jellyfin) |
 | **Poster size** | 1000 × 1500, or 2000 × 3000 for 4K TVs (Studio) |
+| **Backdrops** | Off / on · TMDb's best textless backdrop, 4K when there is one, never swapped for a smaller one · soft fade · 1 to 5 per title |
+| **Episode thumbnails** | Off / on · clean 1920 × 1080 stills from TMDb · optional title card ("S1 · E3" + episode title, in the library's language) |
 | **Libraries** | All movie and show libraries, or the ones you pick |
 | **TMDb key** | Optional, Jellyfin's own is used when empty |
 
@@ -200,7 +202,7 @@ They come from the file name, because the video itself doesn't say:
 <summary><b>How do I go back to my old posters?</b></summary>
 <br />
 
-Lumière keeps a copy of each title's poster before it replaces it for the first time, including `folder.jpg` / `poster.jpg` you made yourself. Press <kbd>Restore original posters</kbd> on the status card to put them all back; Lumière pauses so they stay, and <kbd>Resume</kbd> turns it back on.
+Lumière keeps a copy of each title's poster (and backdrop or episode thumbnail, if you turn those on) before it replaces it for the first time, including `folder.jpg` / `poster.jpg` you made yourself. Press <kbd>Restore original images</kbd> on the status card to put them all back; Lumière pauses so they stay, and <kbd>Resume</kbd> turns it back on.
 
 Posters replaced before this feature was added weren't kept. For those, uninstall Lumière and run **Refresh metadata** with **Replace existing images** ticked on each library.
 

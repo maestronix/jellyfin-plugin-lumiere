@@ -19,6 +19,7 @@ public class BetterPostersUpdateTask : IScheduledTask, IConfigurableScheduledTas
 {
     private readonly ILibraryManager _libraryManager;
     private readonly PosterService _posters;
+    private readonly ExtraArtService _extra;
     private readonly BetterPosters.Providers.TmdbClient _tmdb;
     private readonly ILogger<BetterPostersUpdateTask> _logger;
 
@@ -27,13 +28,15 @@ public class BetterPostersUpdateTask : IScheduledTask, IConfigurableScheduledTas
     /// </summary>
     /// <param name="libraryManager">The library manager.</param>
     /// <param name="posters">The poster service.</param>
+    /// <param name="extra">Backdrops and episode thumbnails.</param>
     /// <param name="tmdb">TMDb (its cache is tidied after each run).</param>
     /// <param name="logger">The logger.</param>
-    public BetterPostersUpdateTask(ILibraryManager libraryManager, PosterService posters, BetterPosters.Providers.TmdbClient tmdb, ILogger<BetterPostersUpdateTask> logger)
+    public BetterPostersUpdateTask(ILibraryManager libraryManager, PosterService posters, ExtraArtService extra, BetterPosters.Providers.TmdbClient tmdb, ILogger<BetterPostersUpdateTask> logger)
     {
         _tmdb = tmdb;
         _libraryManager = libraryManager;
         _posters = posters;
+        _extra = extra;
         _logger = logger;
     }
 
@@ -79,9 +82,18 @@ public class BetterPostersUpdateTask : IScheduledTask, IConfigurableScheduledTas
         .OrderBy(i => i is MediaBrowser.Controller.Entities.TV.Season ? 1 : 0)
         .ToList();
 
+        // backdrops (films, shows, collections) and episode thumbnails, when turned on: after the posters
+        var config = Plugin.Instance?.Configuration;
+        var backdrops = config?.EnableBackdrops == true ? items.Where(ExtraArtService.TakesBackdrops).ToList() : [];
+        var episodes = config?.EnableEpisodeCards == true
+            ? _libraryManager.GetItemList(new InternalItemsQuery { IncludeItemTypes = [BaseItemKind.Episode], Recursive = true, IsVirtualItem = false })
+                .OfType<MediaBrowser.Controller.Entities.TV.Episode>().ToList()
+            : [];
+        var total = items.Count + backdrops.Count + episodes.Count;
+
         var counts = new System.Collections.Concurrent.ConcurrentDictionary<PosterResult, int>();
         var done = 0;
-        RunStatus.Start(items.Count, force);
+        RunStatus.Start(total, force);
         try
         {
             // three at a time (the poster service allows three downloads at once)
@@ -91,7 +103,22 @@ public class BetterPostersUpdateTask : IScheduledTask, IConfigurableScheduledTas
                 var result = await _posters.ApplyAsync(item, force, ct).ConfigureAwait(false);
                 counts.AddOrUpdate(result, 1, (_, n) => n + 1);
                 RunStatus.Count(result);
-                progress.Report(Interlocked.Increment(ref done) * 100D / items.Count);
+                progress.Report(Interlocked.Increment(ref done) * 100D / total);
+            }).ConfigureAwait(false);
+
+            var options = new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = cancellationToken };
+            await Parallel.ForEachAsync(backdrops, options, async (item, ct) =>
+            {
+                RunStatus.Current = item.Name + " · backdrop";
+                RunStatus.Count(await Safe(() => _extra.ApplyBackdropsAsync(item, force, ct), item.Name).ConfigureAwait(false));
+                progress.Report(Interlocked.Increment(ref done) * 100D / total);
+            }).ConfigureAwait(false);
+
+            await Parallel.ForEachAsync(episodes, options, async (episode, ct) =>
+            {
+                RunStatus.Current = episode.SeriesName + " · " + episode.Name;
+                RunStatus.Count(await Safe(() => _extra.ApplyEpisodeAsync(episode, force, ct), episode.Name).ConfigureAwait(false));
+                progress.Report(Interlocked.Increment(ref done) * 100D / total);
             }).ConfigureAwait(false);
         }
         finally
@@ -108,7 +135,25 @@ public class BetterPostersUpdateTask : IScheduledTask, IConfigurableScheduledTas
             counts.GetValueOrDefault(PosterResult.NotAvailable),
             counts.GetValueOrDefault(PosterResult.Skipped),
             counts.GetValueOrDefault(PosterResult.Failed),
-            items.Count);
+            total);
+    }
+
+    // one backdrop or thumbnail that goes wrong doesn't stop the run
+    private async Task<PosterResult> Safe(Func<Task<PosterResult>> work, string name)
+    {
+        try
+        {
+            return await work().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Lumière: couldn't update the backdrop / thumbnail of {Name}", name);
+            return PosterResult.Failed;
+        }
     }
 
     /// <inheritdoc />

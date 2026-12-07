@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -278,15 +279,20 @@ public sealed class PosterService : IDisposable
                 plugin.SaveConfiguration();
             }
 
-            var ids = Originals.All();
-            Volatile.Write(ref s_restoreTotal, ids.Count);
+            var keys = Originals.AllKeys();
+            Volatile.Write(ref s_restoreTotal, keys.Count);
             Volatile.Write(ref s_restoreDone, 0);
             var restored = 0;
-            foreach (var id in ids)
+            foreach (var key in keys)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var path = Originals.Get(id);
-                var item = _libraryManager.GetItemById(id);
+
+                // "id" = the poster (or an episode's thumbnail); "id:backdrop:N" = a backdrop
+                var parts = key.Split(':');
+                var type = parts.Length == 3 && parts[1] == "backdrop" ? ImageType.Backdrop : ImageType.Primary;
+                int? imageIndex = type == ImageType.Backdrop && int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
+                var path = Originals.Get(key);
+                var item = Guid.TryParse(parts[0], out var id) ? _libraryManager.GetItemById(id) : null;
                 if (path is not null && item is not null)
                 {
                     await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -300,17 +306,22 @@ public sealed class PosterService : IDisposable
                         };
                         await using (var file = File.OpenRead(path))
                         {
-                            await _providerManager.SaveImage(item, file, mime, ImageType.Primary, null, cancellationToken).ConfigureAwait(false);
+                            await _providerManager.SaveImage(item, file, mime, type, imageIndex, cancellationToken).ConfigureAwait(false);
                         }
 
                         await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
-                        _applied.TryRemove(id, out _);
-                        Originals.Forget(id);
+                        if (type == ImageType.Primary)
+                        {
+                            _applied.TryRemove(item.Id, out _);
+                        }
+
+                        ExtraArt.Forget(key);
+                        Originals.Forget(key);
                         restored++;
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
                     {
-                        _logger.LogWarning(ex, "Lumière: couldn't put back the original poster of {Name}", item.Name);
+                        _logger.LogWarning(ex, "Lumière: couldn't put back the original image of {Name}", item.Name);
                     }
                     finally
                     {

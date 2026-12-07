@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Backdrops** (new Backdrops & episodes section, off by default): TMDb's best backdrop with no text on it, in 4K when there is one, for movies, shows and collections. A backdrop is only ever replaced by a bigger one. Optional soft fade on the left and bottom so Jellyfin's logo and details stay readable, and 1 to 5 backdrops per title. Thanks @mathieuletyrant for #11!
+- **Episode thumbnails** (off by default): a clean 1920 × 1080 still from TMDb for every episode in place of a random frame, the show's backdrop when TMDb has no still. Optional title card: "S1 · E3" and the episode's title, with the library language's letters (French "É", Spanish "T"...). Thanks @mathieuletyrant for #12!
+- Both keep the images they replace: **Restore original images** puts backdrops and episode thumbnails back too, and locked or `lumiere-skip` titles are left alone.
+
 ## [1.1.75] - 2026-12-07
 
 ### Added

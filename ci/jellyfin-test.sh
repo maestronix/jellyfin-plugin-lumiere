@@ -114,6 +114,13 @@ for i in $(seq 1 120); do
   echo "titles=$N running=$RUN"; [ "$N" -ge 4 ] && [ "$RUN" = 0 ] && break; sleep 2
 done
 
+if [ "$MODE" = zip ]; then
+  echo "== turn on backdrops and episode thumbnails"
+  api GET "/Plugins/$GUID/Configuration" > "$OUT/config.json"
+  python3 -c "import json; c=json.load(open('$OUT/config.json')); c.update(EnableBackdrops=True, EnableEpisodeCards=True); json.dump(c, open('$OUT/config-new.json','w'))"
+  api POST "/Plugins/$GUID/Configuration" "$(cat "$OUT/config-new.json")" >/dev/null
+fi
+
 echo "== poster task"
 TASK=$(api GET "/ScheduledTasks?isHidden=false" | python3 -c "import json,sys; print([t['Id'] for t in json.load(sys.stdin) if t['Key']=='BetterPostersQualityFixUpdate'][0])")
 api POST "/ScheduledTasks/Running/$TASK" >/dev/null
@@ -138,6 +145,35 @@ while read -r ID NAME TAG; do
   curl -sS -f "$J/Items/$ID/Images/Primary?tag=$TAG" -o "$OUT/poster-$NAME.jpg" || echo "no poster for $NAME"
 done < "$OUT/ids.txt"
 ls -la "$OUT"
+if [ "$MODE" = zip ]; then
+  echo "== backdrops and episode thumbnails"
+  api GET "/Items?userId=$UID_&Recursive=true&IncludeItemTypes=Movie,Series,Episode&Fields=ProviderIds" > "$OUT/art-items.json"
+  python3 - "$OUT/art-items.json" <<'PY' > "$OUT/art-ids.txt"
+import json,sys
+for it in json.load(open(sys.argv[1]))['Items']:
+    t = it.get('BackdropImageTags') or []
+    kind = 'Primary' if it['Type'] == 'Episode' else 'Backdrop/0'
+    tag = it.get('ImageTags',{}).get('Primary','') if it['Type'] == 'Episode' else (t[0] if t else '')
+    print(it['Id'], it['Type'], it['Name'].replace(' ','_'), kind, tag)
+PY
+  cat "$OUT/art-ids.txt"
+  while read -r ID TYPE NAME KIND TAG; do
+    [ -n "$TAG" ] && curl -sS -f "$J/Items/$ID/Images/$KIND?tag=$TAG" -o "$OUT/art-$TYPE-$NAME.jpg" || echo "no $KIND for $NAME"
+  done < "$OUT/art-ids.txt"
+  python3 - "$OUT" <<'PY' | tee "$OUT/art-sizes.txt"
+import glob,struct,sys
+def size(p):
+    d=open(p,'rb').read(); i=2
+    while i < len(d):
+        m=d[i+1]; L=struct.unpack('>H',d[i+2:i+4])[0]
+        if m in (0xC0,0xC2): return struct.unpack('>HH',d[i+5:i+9])[::-1]
+        i+=2+L
+for p in sorted(glob.glob(sys.argv[1]+'/art-*.jpg')): print(p.split('/')[-1], size(p))
+PY
+  grep -q "art-Episode-.*(1920, 1080)" "$OUT/art-sizes.txt" || { echo "::error::no 1920x1080 episode thumbnail"; exit 1; }
+  grep -qE "art-(Movie|Series)-.*\((1920|2560|3840|[2-9][0-9]{3}), " "$OUT/art-sizes.txt" || { echo "::error::no TMDb backdrop"; exit 1; }
+fi
+
 echo "== versions and originals"
 ARR=$(python3 -c "import json; print([i['Id'] for i in json.load(open('$OUT/items.json'))['Items'] if i['Name']=='Arrival'][0])")
 api GET "/Items/$ARR?userId=$UID_&Fields=MediaSources" > "$OUT/arrival.json" 2>/dev/null || api GET "/Users/$UID_/Items/$ARR?Fields=MediaSources" > "$OUT/arrival.json"

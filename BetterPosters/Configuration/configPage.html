@@ -157,7 +157,7 @@
                         <div class="bp-stats" id="bpStats" hidden></div>
                         <div class="bp-missing" id="bpMissing" hidden></div>
                         <div class="bp-paused" id="bpPaused" hidden><span>Lumière is <b>paused</b>: it won't change any posters.</span><button type="button" class="bp-btn primary" id="bpResume">Resume</button></div>
-                        <div class="bp-orig" id="bpOrig" hidden><span id="bpOrigText"></span><button type="button" class="bp-btn" id="bpRestore">Restore original posters</button></div>
+                        <div class="bp-orig" id="bpOrig" hidden><span id="bpOrigText"></span><button type="button" class="bp-btn" id="bpRestore">Restore original images</button></div>
                         <div class="bp-cover" id="bpCover" hidden><span id="bpCoverText"></span><span class="bp-cover-bar"><i id="bpCoverBar"></i></span></div>
                     </div>
 
@@ -165,6 +165,7 @@
                         <a href="#bp-style" data-to="bp-style">Style</a>
                         <a href="#bp-look" data-to="bp-look">Look</a>
                         <a href="#bp-badges" data-to="bp-badges">Badges</a>
+                        <a href="#bp-art" data-to="bp-art">Backdrops</a>
                         <a href="#bp-updating" data-to="bp-updating">Updating</a>
                         <a href="#bp-advanced" data-to="bp-advanced">Advanced</a>
                     </nav>
@@ -334,6 +335,36 @@
                         </div>
                     </section>
 
+                    <section class="bp-card bp-section" id="bp-art">
+                        <h2>Backdrops &amp; episodes</h2>
+                        <p class="bp-desc">Both off unless you turn them on. Your current images are kept, and "Restore" puts them back. Works with any poster style.</p>
+                        <div class="bp-row">
+                            <div class="bp-row-text"><b>Backdrops</b><span>TMDb's best backdrop with no text on it, in 4K when there is one, for movies, shows and collections. A backdrop is only replaced by a bigger one.</span></div>
+                            <label class="bp-switch"><input type="checkbox" id="EnableBackdrops" /><i></i></label>
+                        </div>
+                        <div class="bp-row">
+                            <div class="bp-row-text"><b>Soft fade on backdrops</b><span>Darkens the left side and the bottom a little, so the logo and details Jellyfin puts over the backdrop stay readable.</span></div>
+                            <label class="bp-switch"><input type="checkbox" id="BackdropFade" /><i></i></label>
+                        </div>
+                        <div class="bp-row">
+                            <div class="bp-row-text"><b>Backdrops per title</b><span>1 is enough for most. More gives the rotating backdrops in some themes something to rotate.</span></div>
+                            <select class="bp-select" id="BackdropCount">
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="5">5</option>
+                            </select>
+                        </div>
+                        <div class="bp-row">
+                            <div class="bp-row-text"><b>Episode thumbnails</b><span>A clean 1920 × 1080 still from TMDb for every episode (the show's backdrop when TMDb has no still) in place of a random frame from the file.</span></div>
+                            <label class="bp-switch"><input type="checkbox" id="EnableEpisodeCards" /><i></i></label>
+                        </div>
+                        <div class="bp-row">
+                            <div class="bp-row-text"><b>Title card on episodes</b><span>"S1 · E3" and the episode's title at the bottom of the thumbnail, in the library's language.</span></div>
+                            <label class="bp-switch"><input type="checkbox" id="EpisodeTitleCard" /><i></i></label>
+                        </div>
+                    </section>
+
                     <section class="bp-card bp-section" id="bp-updating">
                         <h2>Updating</h2>
                         <p class="bp-desc">Posters update by themselves: new titles a few seconds after Jellyfin has their details, everything else every night at 4 AM (only titles whose poster, quality or settings changed).</p>
@@ -371,7 +402,7 @@
                 var page = document.querySelector('#BetterPostersConfigPage');
                 var form = page.querySelector('#BetterPostersConfigForm');
                 var $ = function (id) { return page.querySelector('#' + id); };
-                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'PreferOwnLogo', 'LargePosters', 'AdaptiveShade', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles'];
+                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'PreferOwnLogo', 'LargePosters', 'AdaptiveShade', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles', 'EnableBackdrops', 'BackdropFade', 'EnableEpisodeCards', 'EpisodeTitleCard'];
                 var config = null, saved = '', poll = 0;
 
                 function radio(name) { var r = form.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
@@ -393,11 +424,12 @@
                     c.ChannelBadges = $('ChannelBadges').value;
                     c.EnableChannels = false;   // 1.1.57's switch: the dropdown replaces it
                     c.BadgeLanguages = $('BadgeLanguages').value.trim();
+                    c.BackdropCount = parseInt($('BackdropCount').value, 10) || 1;
                     c.TmdbApiKey = $('TmdbApiKey').value.trim();
                     return c;
                 }
                 function fill(c) {
-                    var def = { StudioLogo: true, StudioShowYear: true, ApplyToAllLibraries: true, AutoApplyNewTitles: true };
+                    var def = { StudioLogo: true, StudioShowYear: true, ApplyToAllLibraries: true, AutoApplyNewTitles: true, BackdropFade: true, EpisodeTitleCard: true };
                     CHECKS.forEach(function (k) { $(k).checked = c[k] == null ? !!def[k] : !!c[k]; });
                     setRadio('Style', c.Style || 'Studio');
                     setRadio('StudioTopTag', c.StudioTopTag || 'None');
@@ -408,6 +440,7 @@
                     $('BadgeStyle').value = c.BadgeStyle || 'Flat';
                     $('ChannelBadges').value = c.ChannelBadges && c.ChannelBadges !== 'Off' ? c.ChannelBadges : (c.EnableChannels ? 'Always' : 'Off');
                     $('BadgeLanguages').value = c.BadgeLanguages || '';
+                    $('BackdropCount').value = String([1, 2, 3, 5].indexOf(c.BackdropCount) >= 0 ? c.BackdropCount : 1);
                     $('TmdbApiKey').value = c.TmdbApiKey || '';
                     style();
                 }
@@ -548,14 +581,14 @@
                         var box = $('bpOrig');
                         if (o.restoring) {
                             box.hidden = false;
-                            $('bpOrigText').textContent = 'Putting the original posters back: ' + o.done + ' of ' + o.total + '…';
+                            $('bpOrigText').textContent = 'Putting the original images back: ' + o.done + ' of ' + o.total + '…';
                             $('bpRestore').disabled = true;
                             clearTimeout(origPoll); origPoll = setTimeout(originals, 1200);
                             return;
                         }
                         $('bpRestore').disabled = false;
                         box.hidden = !o.kept;
-                        $('bpOrigText').textContent = o.kept.toLocaleString() + ' original poster' + (o.kept === 1 ? '' : 's') + ' kept, so they can be put back.';
+                        $('bpOrigText').textContent = o.kept.toLocaleString() + ' original image' + (o.kept === 1 ? '' : 's') + ' kept, so they can be put back.';
                     }, function () { $('bpOrig').hidden = true; });
                 }
                 $('bpRestore').addEventListener('click', function () {

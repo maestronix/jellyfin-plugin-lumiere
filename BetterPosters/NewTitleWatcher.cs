@@ -24,6 +24,7 @@ public sealed class NewTitleWatcher : IHostedService, IDisposable
 {
     private readonly ILibraryManager _libraryManager;
     private readonly PosterService _posters;
+    private readonly ExtraArtService _extra;
     private readonly ILogger<NewTitleWatcher> _logger;
     private static readonly TimeSpan Settle = TimeSpan.FromSeconds(2);      // a burst of updates to one title becomes one
     private static readonly TimeSpan Recheck = TimeSpan.FromSeconds(5);     // details not there yet: look again
@@ -42,11 +43,13 @@ public sealed class NewTitleWatcher : IHostedService, IDisposable
     /// </summary>
     /// <param name="libraryManager">The library manager.</param>
     /// <param name="posters">The poster service.</param>
+    /// <param name="extra">Backdrops and episode thumbnails.</param>
     /// <param name="logger">The logger.</param>
-    public NewTitleWatcher(ILibraryManager libraryManager, PosterService posters, ILogger<NewTitleWatcher> logger)
+    public NewTitleWatcher(ILibraryManager libraryManager, PosterService posters, ExtraArtService extra, ILogger<NewTitleWatcher> logger)
     {
         _libraryManager = libraryManager;
         _posters = posters;
+        _extra = extra;
         _logger = logger;
     }
 
@@ -98,6 +101,12 @@ public sealed class NewTitleWatcher : IHostedService, IDisposable
             if (episode.Season is { } season && PosterService.Handles(season) && Plugin.Instance?.Configuration.AutoApplyNewTitles != false)
             {
                 Queue(season.Id);
+            }
+
+            // its thumbnail, when turned on (not for our own save of it)
+            if (Plugin.Instance?.Configuration is { EnableEpisodeCards: true, AutoApplyNewTitles: true } && ExtraArt.Get(episode.Id.ToString("N")) is null)
+            {
+                Queue(episode.Id);
             }
 
             item = episode.Series;
@@ -153,6 +162,22 @@ public sealed class NewTitleWatcher : IHostedService, IDisposable
         return true;
     }
 
+    private async Task Extra(Func<Task<PosterResult>> work, string name)
+    {
+        try
+        {
+            await work().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Lumière: couldn't update the backdrop / thumbnail of {Name}", name);
+        }
+    }
+
     private async Task RunAsync(CancellationToken token)
     {
         while (!token.IsCancellationRequested)
@@ -184,6 +209,23 @@ public sealed class NewTitleWatcher : IHostedService, IDisposable
                     continue;
                 }
 
+                if (item is Episode episode)
+                {
+                    // not numbered yet: Jellyfin is still reading its details
+                    if (episode.IndexNumber is null || episode.Series is null)
+                    {
+                        if (state.Checks < MaxChecks)
+                        {
+                            _queued.TryAdd(id, (DateTime.UtcNow + Recheck, state.Checks + 1));
+                        }
+
+                        continue;
+                    }
+
+                    await Extra(() => _extra.ApplyEpisodeAsync(episode, false, token), episode.Name).ConfigureAwait(false);
+                    continue;
+                }
+
                 if (!Ready(item))
                 {
                     if (state.Checks < MaxChecks)
@@ -207,6 +249,11 @@ public sealed class NewTitleWatcher : IHostedService, IDisposable
                 try
                 {
                     var r = await _posters.ApplyAsync(item, false, token).ConfigureAwait(false);
+                    if (ExtraArtService.TakesBackdrops(item))
+                    {
+                        await Extra(() => _extra.ApplyBackdropsAsync(item, false, token), item.Name).ConfigureAwait(false);
+                    }
+
                     if (r == PosterResult.Updated)
                     {
                         _retries.TryRemove(id, out _);
