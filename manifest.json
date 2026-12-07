@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/ushereats/jellyfin-plugin-lumiere/main/Assets/Catalog.png",
         "versions": [
             {
+                "version": "1.1.75.0",
+                "changelog": "\n### Added\n- **Prefer my Jellyfin logo** (Look): uses the logo picked for a title in Jellyfin (Edit images \u2192 Logo) before TMDb's. TMDb can't tell regional logos apart (France / Qu\u00e9bec, Spain / Latin America), so this lets you pick the right one. Thanks @kampirrin22 and @Nihimia for #10!\n- **Large posters (2000 \u00d7 3000)** (Look, Studio style): sharper posters for 4K TVs. Suggested by @mathieuletyrant in #11.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.75/lumiere_1.1.75.0.zip",
+                "checksum": "1e9b2b2e000e95fd5a1353adc55ecd30",
+                "timestamp": "2026-12-07T06:52:34Z"
+            },
+            {
                 "version": "1.1.73.0",
                 "changelog": "\n### Changed\n- **Shade on bright posters** now looks like a streaming app: a soft fade from the top edge, darkest at the very top and gone just under the badges, across the whole width. No more dark blob behind the badges. It still only appears on bright tops, as strong as needed.",
                 "targetAbi": "12.0.0.0",
@@ -39,14 +47,6 @@
                 "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.65/lumiere_1.1.65.0.zip",
                 "checksum": "082926a75c791892c9f61b90aebb3e54",
                 "timestamp": "2026-12-04T12:40:38Z"
-            },
-            {
-                "version": "1.1.62.0",
-                "changelog": "\n### Added\n- **Your own badge images**: under Badges, upload a PNG for any badge (each resolution, HDR / HDR10+ / HLG, Dolby Vision, Atmos, TrueHD, Digital+, Digital, DTS:X, DTS-HD MA, DTS, IMAX, 3D) and it's used in place of the built-in one. Transparent margins are trimmed so everything lines up, and replacing an image redoes only the posters that use it. Empty slots keep the built-in badges.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.62/lumiere_1.1.62.0.zip",
-                "checksum": "1a26720a82bf9ba8043dc5a723558f45",
-                "timestamp": "2026-12-04T12:17:37Z"
             }
         ]
     }
