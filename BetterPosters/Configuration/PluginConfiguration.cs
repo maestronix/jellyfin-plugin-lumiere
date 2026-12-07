@@ -279,6 +279,17 @@ public class PluginConfiguration : BasePluginConfiguration
     public BadgeStyle BadgeStyle { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether a title's own logo in Jellyfin (picked in Jellyfin's image editor) is
+    /// used before TMDb's. Fixes the wrong regional logo TMDb can't tell apart (France / Québec, Spain / Latin America).
+    /// </summary>
+    public bool PreferOwnLogo { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether Studio posters are made at 2000 x 3000 instead of 1000 x 1500, for 4K TVs.
+    /// </summary>
+    public bool LargePosters { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether Lumière leaves every poster alone (set after restoring the originals).
     /// </summary>
     public bool Paused { get; set; }

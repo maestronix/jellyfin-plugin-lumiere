@@ -43,11 +43,15 @@ public sealed record StudioInfo(string Title, float? Rating, int? Year, string? 
 /// </summary>
 public sealed class StudioPosterBuilder
 {
-    /// <summary>Width of the posters made (2:3).</summary>
-    public const int Width = 1000;
+    // 1 for 1000 x 1500, 2 for 2000 x 3000 (Large posters); set by Compose for the poster it's making
+    [ThreadStatic]
+    private static int t_scale;
 
-    /// <summary>Height of the posters made.</summary>
-    public const int Height = 1500;
+    /// <summary>Gets the width of the posters made (2:3): 1000, or 2000 with Large posters while one is being made.</summary>
+    public static int Width => 1000 * Math.Max(1, t_scale);
+
+    /// <summary>Gets the height of the posters made: 1500, or 3000 with Large posters.</summary>
+    public static int Height => 1500 * Math.Max(1, t_scale);
 
     private const string Api = "https://api.themoviedb.org/3/";
     private const string Images = "https://image.tmdb.org/t/p/";
@@ -200,9 +204,10 @@ public sealed class StudioPosterBuilder
             return null;
         }
 
-        byte[]? logoBytes = logoPath is null ? null : await _tmdb.GetImageAsync($"{Images}original{logoPath}", cancellationToken).ConfigureAwait(false);
-
-        // TMDb has no logo (never for collections): the logo the title already has in Jellyfin, if any
+        // the logo picked in Jellyfin first when asked (TMDb can't tell France's logo from Québec's), otherwise
+        // TMDb's, and Jellyfin's when TMDb has none (never for collections)
+        var ownLogo = config.StudioLogo && config.PreferOwnLogo ? OwnLogo(item) : null;
+        byte[]? logoBytes = ownLogo ?? (logoPath is null ? null : await _tmdb.GetImageAsync($"{Images}original{logoPath}", cancellationToken).ConfigureAwait(false));
         if (logoBytes is null && config.StudioLogo)
         {
             logoBytes = OwnLogo(item);
@@ -387,9 +392,22 @@ public sealed class StudioPosterBuilder
     /// <returns>The poster as a JPEG.</returns>
     public static byte[] Compose(byte[] artBytes, byte[]? logoBytes, StudioInfo info, QualityInfo? quality, PluginConfiguration config, bool printed = false)
     {
+        ArgumentNullException.ThrowIfNull(config);
+        t_scale = config.LargePosters ? 2 : 1;
+        try
+        {
+            return ComposeAtSize(artBytes, logoBytes, info, quality, config, printed);
+        }
+        finally
+        {
+            t_scale = 1;
+        }
+    }
+
+    private static byte[] ComposeAtSize(byte[] artBytes, byte[]? logoBytes, StudioInfo info, QualityInfo? quality, PluginConfiguration config, bool printed)
+    {
         ArgumentNullException.ThrowIfNull(artBytes);
         ArgumentNullException.ThrowIfNull(info);
-        ArgumentNullException.ThrowIfNull(config);
         using var image = Image.Load<Rgba32>(artBytes);
         image.Mutate(x => x.Resize(new ResizeOptions { Size = new Size(Width, Height), Mode = ResizeMode.Crop, Position = AnchorPositionMode.Center, Sampler = KnownResamplers.Lanczos3 }));
 

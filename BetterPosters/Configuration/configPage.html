@@ -201,8 +201,16 @@
                         <p class="bp-desc bp-only-btttr" hidden>What btttr.cc puts on its posters.</p>
 
                         <div class="bp-row bp-only-studio">
-                            <div class="bp-row-text"><b>Title logo</b><span>The title's logo at the bottom. Off (or no logo on TMDb): the title in text.</span></div>
+                            <div class="bp-row-text"><b>Title logo</b><span>The title's logo at the bottom. Off (or no logo on TMDb or in Jellyfin): the title in text.</span></div>
                             <label class="bp-switch"><input type="checkbox" id="StudioLogo" /><i></i></label>
+                        </div>
+                        <div class="bp-row bp-only-studio">
+                            <div class="bp-row-text"><b>Prefer my Jellyfin logo</b><span>Use the logo picked for a title in Jellyfin (Edit images → Logo) before TMDb's. Fixes wrong regional logos, e.g. Québec instead of France, Latin America instead of Spain.</span></div>
+                            <label class="bp-switch"><input type="checkbox" id="PreferOwnLogo" /><i></i></label>
+                        </div>
+                        <div class="bp-row bp-only-studio">
+                            <div class="bp-row-text"><b>Large posters (2000 × 3000)</b><span>Sharper on 4K TVs. Files are about 3 to 4 times bigger. Studio style only.</span></div>
+                            <label class="bp-switch"><input type="checkbox" id="LargePosters" /><i></i></label>
                         </div>
                         <div class="bp-row bp-only-studio">
                             <div class="bp-row-text"><b>Tag at the top</b><span>A tag hanging from the top edge, coloured from the poster.</span></div>
@@ -363,7 +371,7 @@
                 var page = document.querySelector('#BetterPostersConfigPage');
                 var form = page.querySelector('#BetterPostersConfigForm');
                 var $ = function (id) { return page.querySelector('#' + id); };
-                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'AdaptiveShade', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles'];
+                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'PreferOwnLogo', 'LargePosters', 'AdaptiveShade', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles'];
                 var config = null, saved = '', poll = 0;
 
                 function radio(name) { var r = form.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }

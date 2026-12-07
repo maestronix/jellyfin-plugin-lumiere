@@ -247,6 +247,17 @@ public class QualityTests
         using var check = Image.Load<Rgba32>(withLogo);
         Assert.Equal(StudioPosterBuilder.Width, check.Width);
         Assert.Equal(StudioPosterBuilder.Height, check.Height);
+
+        // Large posters: 2000 x 3000, and the size goes back to normal afterwards
+        var large = StudioPosterBuilder.Compose(art, logo, info, q, new BetterPosters.Configuration.PluginConfiguration { LargePosters = true, EnableAgeRating = true });
+        using (var big = Image.Load<Rgba32>(large))
+        {
+            Assert.Equal(2000, big.Width);
+            Assert.Equal(3000, big.Height);
+            big.SaveAsJpeg(Path.Combine(outDir, "studio-large.jpg"));
+        }
+
+        Assert.Equal(1000, StudioPosterBuilder.Width);
     }
 
     [Theory]

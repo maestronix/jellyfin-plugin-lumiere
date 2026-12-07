@@ -157,6 +157,8 @@ Everything lives in **Dashboard → Plugins → Lumière**.
 | **Info line** | Year · genre · rating (IMDb, TMDB, Rotten Tomatoes, Metacritic, Trakt, Letterboxd…) · age rating |
 | **Tags** | Trend tags ("Oscar Nominee"…) or a studio / network tag |
 | **Language** | 17 languages · Original · Library |
+| **Logo** | TMDb's, or **prefer my Jellyfin logo** (pick the right regional logo in Jellyfin) |
+| **Poster size** | 1000 × 1500, or 2000 × 3000 for 4K TVs (Studio) |
 | **Libraries** | All movie and show libraries, or the ones you pick |
 | **TMDb key** | Optional, Jellyfin's own is used when empty |
 

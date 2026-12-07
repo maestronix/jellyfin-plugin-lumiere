@@ -587,6 +587,7 @@ public sealed class PosterService : IDisposable
     // the badge style only joins the key when it isn't Flat, so existing posters aren't redone after the update
     private static string StyleKey(PluginConfiguration c) => (c.Style == PosterStyle.Studio
         ? string.Join(',', "studio5", c.StudioTopTag, c.StudioLogo, c.StudioFade, c.StudioShowYear, c.EnableGenre, c.EnableRating, c.EnableAgeRating, c.Language)
+            + (c.PreferOwnLogo ? ",ownlogo" : string.Empty) + (c.LargePosters ? ",2000" : string.Empty)
         : "btttr") + (c.BadgeStyle == BadgeStyle.Flat ? string.Empty : "," + c.BadgeStyle) + (c.AdaptiveShade ? ",shade" : string.Empty);
 
     /// <summary>

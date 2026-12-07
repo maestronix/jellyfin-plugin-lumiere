@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Prefer my Jellyfin logo** (Look): uses the logo picked for a title in Jellyfin (Edit images → Logo) before TMDb's. TMDb can't tell regional logos apart (France / Québec, Spain / Latin America), so this lets you pick the right one. Thanks @kampirrin22 and @Nihimia for #10!
+- **Large posters (2000 × 3000)** (Look, Studio style): sharper posters for 4K TVs. Suggested by @mathieuletyrant in #11.
+
 ## [1.1.73] - 2026-12-06
 
 ### Changed
