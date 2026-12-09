@@ -11,7 +11,8 @@ namespace BetterPosters.Providers;
 
 /// <summary>
 /// Every image Lumière reads goes through here: only JPEG, PNG and WebP are decoded (TIFF, GIF, BMP, EXR... are
-/// refused before any decoder runs), one frame only, and nothing larger than 100 megapixels.
+/// refused before any decoder runs), one frame only, no metadata (ICC / EXIF profiles aren't parsed at all), and
+/// nothing larger than 100 megapixels.
 /// </summary>
 public static class Imaging
 {
@@ -20,7 +21,8 @@ public static class Imaging
     private static readonly DecoderOptions Options = new()
     {
         Configuration = new Configuration(new JpegConfigurationModule(), new PngConfigurationModule(), new WebpConfigurationModule()),
-        MaxFrames = 1
+        MaxFrames = 1,
+        SkipMetadata = true
     };
 
     /// <summary>Reads an image.</summary>
