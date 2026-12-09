@@ -54,7 +54,23 @@ public class StatusController : ControllerBase
     public IActionResult OriginalPosters()
     {
         var (running, done, total) = PosterService.RestoreState;
-        return Ok(new { kept = Originals.Count, restoring = running, done, total, paused = Plugin.Instance?.Configuration.Paused == true });
+        return Ok(new { kept = Originals.Count, bytes = Originals.Bytes, restoring = running, done, total, paused = Plugin.Instance?.Configuration.Paused == true });
+    }
+
+    /// <summary>
+    /// Deletes every kept original without putting any back.
+    /// </summary>
+    /// <returns>How many files were deleted and the space freed.</returns>
+    [HttpDelete("Originals")]
+    public IActionResult DeleteOriginals()
+    {
+        if (PosterService.RestoreState.Running)
+        {
+            return Conflict("Putting the originals back right now.");
+        }
+
+        var (files, bytes) = Originals.DeleteAll();
+        return Ok(new { files, bytes });
     }
 
     /// <summary>

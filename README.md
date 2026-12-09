@@ -185,6 +185,7 @@ Everything lives in **Dashboard → Plugins → Lumière**.
 | **Libraries** | All movie and show libraries, or the ones you pick |
 | **Updating** | New titles straight away (on / off) · everything else nightly at 4 AM |
 | **Keep as is** | Lock a title or tag it `lumiere-skip` · <kbd>Restore original images</kbd> · pause / resume |
+| **Originals** | Keep a copy of each replaced image (on / off) · <kbd>Delete kept originals</kbd> to free the space |
 | **TMDb key** | Optional, Jellyfin's own is used when empty |
 
 The settings page also shows how many of your titles have Lumière posters and a live progress card for each run. If a title gets no poster, click **no poster found** to see why.
@@ -260,6 +261,8 @@ They come from the file name, because the video itself doesn't say:
 <br />
 
 Lumière keeps a copy of each title's poster (and backdrop or episode thumbnail, if you turn those on) before it replaces it for the first time, including `folder.jpg` / `poster.jpg` you made yourself. Press <kbd>Restore original images</kbd> on the status card to put them all back; Lumière pauses so they stay, and <kbd>Resume</kbd> turns it back on.
+
+Don't need them? Turn off **Keep my original images** and press <kbd>Delete kept originals</kbd> to free the space; images replaced after that can't be put back.
 
 Posters replaced before this feature was added weren't kept. For those, uninstall Lumière and run **Refresh metadata** with **Replace existing images** ticked on each library.
 

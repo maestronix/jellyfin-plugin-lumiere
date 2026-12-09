@@ -296,6 +296,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool EnableBackdrops { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether Lumière keeps a copy of each image before it replaces it, so
+    /// "Restore original images" can put them back. Off = no copies, and nothing to put back.
+    /// </summary>
+    public bool KeepOriginals { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value indicating whether backdrops get a soft dark fade on the left and bottom, so the text
     /// Jellyfin puts over them stays readable.
     /// </summary>

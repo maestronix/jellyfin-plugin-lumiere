@@ -440,6 +440,17 @@ public class QualityTests
             BetterPosters.Originals.Forget(id);
             Assert.Null(BetterPosters.Originals.Get(id));
             Assert.False(BetterPosters.Originals.Keep(Guid.NewGuid(), "/nope/missing.jpg"));
+
+            // delete all: copies and index gone, nothing put back
+            Assert.True(BetterPosters.Originals.Keep(Guid.NewGuid(), src));
+            Assert.True(BetterPosters.Originals.Keep(Guid.NewGuid().ToString("N") + ":backdrop:0", src));
+            Assert.Equal(6, BetterPosters.Originals.Bytes);
+            var (files, bytes) = BetterPosters.Originals.DeleteAll();
+            Assert.Equal(2, files);
+            Assert.True(bytes >= 6);
+            Assert.Equal(0, BetterPosters.Originals.Count);
+            Assert.Equal(0, BetterPosters.Originals.Bytes);
+            Assert.True(File.Exists(src));
         }
         finally
         {

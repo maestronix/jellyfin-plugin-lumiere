@@ -44,6 +44,7 @@
             #BetterPostersConfigPage [hidden] { display: none !important; }
             #BetterPostersConfigPage .bp-orig, #BetterPostersConfigPage .bp-paused { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .88em; color: var(--bp-dim); }
             #BetterPostersConfigPage .bp-paused { color: #fff; background: rgba(244,63,94,.12); border: 1px solid rgba(244,63,94,.35); border-radius: 12px; padding: 10px 12px; }
+            #BetterPostersConfigPage .bp-orig-btns { display: flex; gap: 8px; flex-wrap: wrap; }
             #BetterPostersConfigPage .bp-orig .bp-btn, #BetterPostersConfigPage .bp-paused .bp-btn { padding: 7px 12px; font-size: .86em; }
             #BetterPostersConfigPage button.bp-stat { border: 1px solid var(--bp-line); font: inherit; font-size: .82em; cursor: pointer; }
             #BetterPostersConfigPage button.bp-stat:hover, #BetterPostersConfigPage button.bp-stat.on { background: rgba(255,255,255,.13); color: #fff; }
@@ -157,7 +158,7 @@
                         <div class="bp-stats" id="bpStats" hidden></div>
                         <div class="bp-missing" id="bpMissing" hidden></div>
                         <div class="bp-paused" id="bpPaused" hidden><span>Lumière is <b>paused</b>: it won't change any posters.</span><button type="button" class="bp-btn primary" id="bpResume">Resume</button></div>
-                        <div class="bp-orig" id="bpOrig" hidden><span id="bpOrigText"></span><button type="button" class="bp-btn" id="bpRestore">Restore original images</button></div>
+                        <div class="bp-orig" id="bpOrig" hidden><span id="bpOrigText"></span><span class="bp-orig-btns"><button type="button" class="bp-btn" id="bpOrigDelete">Delete kept originals</button><button type="button" class="bp-btn" id="bpRestore">Restore original images</button></span></div>
                         <div class="bp-cover" id="bpCover" hidden><span id="bpCoverText"></span><span class="bp-cover-bar"><i id="bpCoverBar"></i></span></div>
                     </div>
 
@@ -376,6 +377,10 @@
                             <div class="bp-row-text"><b>New titles straight away</b><span>New movies, shows and seasons (and files you upgrade, e.g. to 4K) get their poster a few seconds after Jellyfin has their details.</span></div>
                             <label class="bp-switch"><input type="checkbox" id="AutoApplyNewTitles" /><i></i></label>
                         </div>
+                        <div class="bp-row">
+                            <div class="bp-row-text"><b>Keep my original images</b><span>Keeps a copy of each poster, backdrop and episode thumbnail before Lumière replaces it, so "Restore original images" can put them back. Turn off to save disk space: images replaced from then on (including a folder.jpg or poster.jpg you made yourself) can't be put back.</span></div>
+                            <label class="bp-switch"><input type="checkbox" id="KeepOriginals" /><i></i></label>
+                        </div>
                         <p class="bp-desc" style="margin:14px 0 0">To keep a title's own poster, <b>lock</b> it in Jellyfin (Edit metadata → Lock this item) or give it the tag <code>lumiere-skip</code> (a show's tag covers its seasons). Lumière leaves those alone.</p>
                     </section>
 
@@ -402,7 +407,7 @@
                 var page = document.querySelector('#BetterPostersConfigPage');
                 var form = page.querySelector('#BetterPostersConfigForm');
                 var $ = function (id) { return page.querySelector('#' + id); };
-                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'PreferOwnLogo', 'LargePosters', 'AdaptiveShade', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles', 'EnableBackdrops', 'BackdropFade', 'EnableEpisodeCards', 'EpisodeTitleCard'];
+                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'PreferOwnLogo', 'LargePosters', 'AdaptiveShade', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles', 'EnableBackdrops', 'BackdropFade', 'EnableEpisodeCards', 'EpisodeTitleCard', 'KeepOriginals'];
                 var config = null, saved = '', poll = 0;
 
                 function radio(name) { var r = form.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
@@ -429,7 +434,7 @@
                     return c;
                 }
                 function fill(c) {
-                    var def = { StudioLogo: true, StudioShowYear: true, ApplyToAllLibraries: true, AutoApplyNewTitles: true, BackdropFade: true, EpisodeTitleCard: true };
+                    var def = { StudioLogo: true, StudioShowYear: true, ApplyToAllLibraries: true, AutoApplyNewTitles: true, BackdropFade: true, EpisodeTitleCard: true, KeepOriginals: true };
                     CHECKS.forEach(function (k) { $(k).checked = c[k] == null ? !!def[k] : !!c[k]; });
                     setRadio('Style', c.Style || 'Studio');
                     setRadio('StudioTopTag', c.StudioTopTag || 'None');
@@ -464,11 +469,13 @@
                 }
                 function save() {
                     var c = read();
+                    var stopKeeping = config && config.KeepOriginals !== false && c.KeepOriginals === false;
                     Object.keys(c).forEach(function (k) { config[k] = c[k]; });
                     return ApiClient.updatePluginConfiguration(ID, config).then(function (r) {
                         saved = JSON.stringify(read());
                         dirty();
                         Dashboard.processPluginConfigurationUpdateResult(r);
+                        if (stopKeeping && lastKept > 0) deleteOriginals('Lumière won\'t keep originals from now on. Delete the ' + lastKept.toLocaleString() + ' already kept (' + size(lastBytes) + ') too? They can\'t be put back afterwards.');
                     });
                 }
 
@@ -573,7 +580,19 @@
                 }
 
                 // ── original posters: kept copies, restore, pause ──
-                var origPoll = 0;
+                var origPoll = 0, lastKept = 0, lastBytes = 0;
+                function size(b) {
+                    return b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+                }
+                function deleteOriginals(question) {
+                    if (!confirm(question)) return;
+                    fetch(ApiClient.getUrl('BetterPosters/Originals'), { method: 'DELETE', headers: auth() })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (d) {
+                            if (d) Dashboard.alert({ message: 'Deleted ' + d.files.toLocaleString() + ' original image' + (d.files === 1 ? '' : 's') + ', freed ' + size(d.bytes) + '.' });
+                            originals();
+                        });
+                }
                 function originals() {
                     return ApiClient.getJSON(ApiClient.getUrl('BetterPosters/Originals')).then(function (o) {
                         if (config) config.Paused = !!o.paused;
@@ -583,17 +602,23 @@
                             box.hidden = false;
                             $('bpOrigText').textContent = 'Putting the original images back: ' + o.done + ' of ' + o.total + '…';
                             $('bpRestore').disabled = true;
+                            $('bpOrigDelete').disabled = true;
                             clearTimeout(origPoll); origPoll = setTimeout(originals, 1200);
                             return;
                         }
                         $('bpRestore').disabled = false;
+                        $('bpOrigDelete').disabled = false;
+                        lastKept = o.kept; lastBytes = o.bytes || 0;
                         box.hidden = !o.kept;
-                        $('bpOrigText').textContent = o.kept.toLocaleString() + ' original image' + (o.kept === 1 ? '' : 's') + ' kept, so they can be put back.';
+                        $('bpOrigText').textContent = o.kept.toLocaleString() + ' original image' + (o.kept === 1 ? '' : 's') + ' kept (' + size(lastBytes) + '), so they can be put back.';
                     }, function () { $('bpOrig').hidden = true; });
                 }
                 $('bpRestore').addEventListener('click', function () {
                     if (!confirm('Put back the poster every title had before Lumière replaced it? Lumière will be paused afterwards so they stay.')) return;
                     fetch(ApiClient.getUrl('BetterPosters/Restore'), { method: 'POST', headers: auth() }).then(function () { setTimeout(originals, 400); });
+                });
+                $('bpOrigDelete').addEventListener('click', function () {
+                    deleteOriginals('Delete all ' + lastKept.toLocaleString() + ' kept original images (' + size(lastBytes) + ')? Your current Lumière images stay as they are, but the originals can\'t be put back afterwards.');
                 });
                 $('bpResume').addEventListener('click', function () {
                     ApiClient.getPluginConfiguration(ID).then(function (c) {

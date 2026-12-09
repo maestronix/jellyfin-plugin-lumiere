@@ -63,6 +63,11 @@ public static class Originals
     /// <returns>True when a copy was made (or already exists).</returns>
     public static bool Keep(string key, string? currentPoster)
     {
+        if (Plugin.Instance?.Configuration.KeepOriginals == false)
+        {
+            return false;   // turned off: nothing is kept
+        }
+
         if (string.IsNullOrEmpty(currentPoster) || !File.Exists(currentPoster))
         {
             return false;
@@ -161,6 +166,71 @@ public static class Originals
             }
 
             SaveIndex();
+        }
+    }
+
+    /// <summary>
+    /// Gets how much space the kept copies take, in bytes.
+    /// </summary>
+    public static long Bytes
+    {
+        get
+        {
+            lock (Lock)
+            {
+                long total = 0;
+                foreach (var name in Index().Values)
+                {
+                    try
+                    {
+                        var file = new FileInfo(Path.Combine(Folder, name));
+                        total += file.Exists ? file.Length : 0;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                    }
+                }
+
+                return total;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Deletes every kept copy without putting any back (the images Lumière made stay as they are).
+    /// </summary>
+    /// <returns>How many files were deleted and the space freed.</returns>
+    public static (int Files, long Bytes) DeleteAll()
+    {
+        lock (Lock)
+        {
+            var files = 0;
+            long bytes = 0;
+            if (Directory.Exists(Folder))
+            {
+                foreach (var path in Directory.EnumerateFiles(Folder))
+                {
+                    try
+                    {
+                        var length = new FileInfo(path).Length;
+                        File.Delete(path);
+                        if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                        {
+                            files++;
+                        }
+
+                        bytes += length;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // in use: left behind
+                    }
+                }
+            }
+
+            s_index = new();
+            SaveIndex();
+            return (files, bytes);
         }
     }
 
