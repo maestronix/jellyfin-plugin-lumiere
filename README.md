@@ -65,6 +65,12 @@ Clean artwork, the title's own logo, and quality badges read from the file you a
       A clean 1080p still for every episode in place of a random frame, with an optional "S1 · E3" title card.
     </td>
     <td valign="top">
+      <h3>Pick any poster</h3>
+      Don't like a poster? Pick any of TMDb's for that title, or keep your own from Jellyfin, with the badges on top.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" colspan="3">
       <h3>Undo anytime</h3>
       Every image it replaces is kept. One button puts them all back. Lock a title or tag it <code>lumiere-skip</code> to keep it as is.
     </td>
@@ -161,6 +167,7 @@ Lumière started as a fork of [Better Posters](https://github.com/neurekadev/bet
 | **Backdrops** | — | TMDb's best textless backdrop, up to 4K |
 | **Episode thumbnails** | — | Clean 1080p stills with an optional title card |
 | **Keep originals & restore** | — | ✓ |
+| **Pick a poster per title** | — | ✓ |
 | **Live preview** | — | ✓ |
 | **Every Jellyfin app** | ✓ | ✓ (badges are part of the image) |
 
@@ -182,6 +189,7 @@ Everything lives in **Dashboard → Plugins → Lumière**.
 | **Poster size** | 1000 × 1500, or 2000 × 3000 for 4K TVs (Studio) |
 | **Backdrops** | Off / on · TMDb's best textless backdrop, 4K when there is one, never swapped for a smaller one · soft fade · 1 to 5 per title |
 | **Episode thumbnails** | Off / on · clean 1920 × 1080 stills from TMDb · optional title card ("S1 · E3" + episode title, in the library's language) |
+| **Pick a poster** | Any TMDb poster for a title, or keep your Jellyfin poster, with live preview |
 | **Libraries** | All movie and show libraries, or the ones you pick |
 | **Updating** | New titles straight away (on / off) · everything else nightly at 4 AM |
 | **Keep as is** | Lock a title or tag it `lumiere-skip` · <kbd>Restore original images</kbd> · pause / resume |
@@ -269,8 +277,20 @@ Posters replaced before this feature was added weren't kept. For those, uninstal
 </details>
 
 <details>
+<summary><b>How do I change the poster Lumière picked?</b></summary>
+<br />
+
+Settings → **Pick a poster**: search the title, click any of TMDb's posters to preview it with your style and badges, then **Use this poster**. A poster with no text gets the logo and info line; one with its title printed on it gets just the badges. For a season, pick the show and choose the season from the list.
+
+To use an image from elsewhere, pick it in Jellyfin first (⋯ → Edit images), then press **Use my Jellyfin poster**: Lumière keeps it and adds the badges. **Back to automatic** undoes either.
+
+</details>
+
+<details>
 <summary><b>How do I keep my own poster for some titles?</b></summary>
 <br />
+
+To keep it with badges, use **Use my Jellyfin poster** (above). To keep it untouched:
 
 **Lock** the title in Jellyfin (Edit metadata → Lock this item) or give it the tag `lumiere-skip`. A show's tag covers its seasons. Lumière leaves those alone.
 

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Pick a poster** (new section in the settings): search any movie, show, season or collection, see every poster TMDb has for it, preview it with your style and badges, and keep it. It goes on straight away and stays through every run. **Use my Jellyfin poster** keeps a poster you picked in Jellyfin (⋯ → Edit images) with the badges on top, and **Back to automatic** undoes it. Titles with a picked poster are listed in the section.
+
+### Changed
+- **Episode thumbnails are much faster on a first run:** one TMDb call per season instead of one per episode.
+- **Safer image handling:** Lumière now only decodes JPEG, PNG and WebP (anything else is refused before it's read), never parses image metadata (ICC / EXIF), and refuses images over 100 megapixels. This shuts out the known ImageSharp issues, which are in TIFF, GIF, EXR and ICC handling. ImageSharp stays on 3.1.11 because 3.2 needs a paid license key to build.
+- Saved state (what each title got, picked posters) is written the same safe way everywhere: batched a few seconds after changes, swapped in whole so a crash never leaves half a file, and flushed when Jellyfin shuts down.
+- Code cleanup: the three biggest files are split by job, with no change to how posters look (all 110 preview renders are pixel-identical to the previous release).
+
 ## [1.1.79] - 2026-12-09
 
 ### Added
