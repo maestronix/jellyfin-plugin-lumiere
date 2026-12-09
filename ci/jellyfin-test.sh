@@ -174,6 +174,32 @@ PY
   grep -qE "art-(Movie|Series)-.*\((1920|2560|3840|[2-9][0-9]{3}), " "$OUT/art-sizes.txt" || { echo "::error::no TMDb backdrop"; exit 1; }
 fi
 
+if [ "$MODE" = zip ]; then
+  echo "== poster picker"
+  api GET "/BetterPosters/Picker/Find?q=Shawshank" | tee "$OUT/picker-find.json"; echo
+  SID=$(python3 -c "import json; r=json.load(open('$OUT/picker-find.json')); r=[{k[0].lower()+k[1:]:v for k,v in x.items()} for x in r]; print(r[0]['id'])")
+  api GET "/BetterPosters/Picker/$SID" > "$OUT/picker-posters.json"
+  python3 - "$OUT/picker-posters.json" <<'PY' > "$OUT/picker-choice.txt"
+import json,sys
+d=json.load(open(sys.argv[1])); low=lambda o:{k[0].lower()+k[1:]:v for k,v in o.items()}
+ps=[low(p) for p in d.get('posters', d.get('Posters', []))]
+print(len(ps), file=sys.stderr)
+p=[p for p in ps if p['language']=='en'][1] if len([p for p in ps if p['language']=='en'])>1 else ps[-1]
+print(p['path'], 'false' if p['language'] else 'true')
+PY
+  read -r PPATH PTEXTLESS < "$OUT/picker-choice.txt"
+  curl -sS -f "$J/Items/$SID/Images/Primary" -o "$OUT/picker-before.jpg"
+  api POST "/BetterPosters/Picker/$SID" "{\"Path\":\"$PPATH\",\"Textless\":$PTEXTLESS}" >/dev/null || { echo "::error::picking a poster failed"; exit 1; }
+  sleep 2
+  curl -sS -f "$J/Items/$SID/Images/Primary" -o "$OUT/picker-after.jpg"
+  [ "$(md5sum < "$OUT/picker-before.jpg")" != "$(md5sum < "$OUT/picker-after.jpg")" ] || { echo "::error::the picked poster wasn't put on"; exit 1; }
+  api GET "/BetterPosters/Picker/Pinned" | tee "$OUT/picker-pinned.json"; echo
+  grep -qi "$SID" "$OUT/picker-pinned.json" || { echo "::error::the pick isn't listed"; exit 1; }
+  api DELETE "/BetterPosters/Picker/$SID" >/dev/null
+  api GET "/BetterPosters/Picker/Pinned" | grep -q '^\[\]$' || { echo "::error::back to automatic didn't clear the pick"; exit 1; }
+  echo "picker works: picked $PPATH, then back to automatic"
+fi
+
 echo "== versions and originals"
 ARR=$(python3 -c "import json; print([i['Id'] for i in json.load(open('$OUT/items.json'))['Items'] if i['Name']=='Arrival'][0])")
 api GET "/Items/$ARR?userId=$UID_&Fields=MediaSources" > "$OUT/arrival.json" 2>/dev/null || api GET "/Users/$UID_/Items/$ARR?Fields=MediaSources" > "$OUT/arrival.json"

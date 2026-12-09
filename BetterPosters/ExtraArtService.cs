@@ -1,10 +1,8 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using BetterPosters.Configuration;
@@ -25,103 +23,24 @@ namespace BetterPosters;
 /// </summary>
 public static class ExtraArt
 {
-    private static readonly object Lock = new();
-    private static ConcurrentDictionary<string, string>? s_made;
-    private static Timer? s_saveTimer;
-
-    private static string StatePath => Path.Combine(Plugin.Instance?.DataFolderPath ?? Path.GetTempPath(), "applied-extra.json");
-
-    private static ConcurrentDictionary<string, string> Made
-    {
-        get
-        {
-            if (s_made is not null)
-            {
-                return s_made;
-            }
-
-            lock (Lock)
-            {
-                if (s_made is null)
-                {
-                    var made = new ConcurrentDictionary<string, string>();
-                    try
-                    {
-                        if (File.Exists(StatePath) && JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(StatePath)) is { } data)
-                        {
-                            foreach (var kv in data)
-                            {
-                                made[kv.Key] = kv.Value;
-                            }
-                        }
-                    }
-                    catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-                    {
-                    }
-
-                    s_made = made;
-                }
-
-                return s_made;
-            }
-        }
-    }
+    private static readonly JsonStore<string, string> Made = new("applied-extra.json");
 
     /// <summary>What Lumière put on under a key, or null.</summary>
     /// <param name="key">The key.</param>
     /// <returns>Its signature, or null.</returns>
-    public static string? Get(string key) => Made.TryGetValue(key, out var s) ? s : null;
+    public static string? Get(string key) => Made.TryGet(key, out var s) ? s : null;
 
     /// <summary>Records what Lumière put on under a key.</summary>
     /// <param name="key">The key.</param>
     /// <param name="signature">What it was made from.</param>
-    public static void Set(string key, string signature)
-    {
-        Made[key] = signature;
-        Save();
-    }
+    public static void Set(string key, string signature) => Made.Set(key, signature);
 
     /// <summary>Forgets a key (its original was put back).</summary>
     /// <param name="key">The key.</param>
-    public static void Forget(string key)
-    {
-        if (Made.TryRemove(key, out _))
-        {
-            Save();
-        }
-    }
+    public static void Forget(string key) => Made.Remove(key);
 
     /// <summary>Forgets everything (the next run makes every one again).</summary>
-    public static void Reset()
-    {
-        Made.Clear();
-        Save();
-    }
-
-    // written a few seconds after the last change (a run can make thousands of episode thumbnails)
-    private static void Save()
-    {
-        lock (Lock)
-        {
-            s_saveTimer ??= new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
-            s_saveTimer.Change(TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan);
-        }
-    }
-
-    private static void SaveNow()
-    {
-        lock (Lock)
-        {
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(StatePath)!);
-                File.WriteAllText(StatePath, JsonSerializer.Serialize(Made.ToDictionary(kv => kv.Key, kv => kv.Value)));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
-        }
-    }
+    public static void Reset() => Made.Clear();
 }
 
 /// <summary>
@@ -319,7 +238,7 @@ public sealed class ExtraArtService
 
         try
         {
-            return path.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? 0 : SixLabors.ImageSharp.Image.Identify(path).Width;
+            return path.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? 0 : Imaging.SizeOf(path).Width;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SixLabors.ImageSharp.ImageFormatException or SixLabors.ImageSharp.UnknownImageFormatException)
         {

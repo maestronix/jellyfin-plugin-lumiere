@@ -167,10 +167,12 @@ public class StatusController : ControllerBase
     /// <param name="settings">The settings on the page.</param>
     /// <param name="pick">Which movie (the page's shuffle button counts up).</param>
     /// <param name="itemId">A particular title instead (any movie, show, season or collection).</param>
+    /// <param name="poster">With itemId: a TMDb poster to try on it (the poster picker).</param>
+    /// <param name="textless">With poster: it has no text on it.</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The poster as a JPEG.</returns>
     [HttpPost("Preview")]
-    public async Task<IActionResult> Preview([FromBody] PluginConfiguration settings, [FromQuery] int pick, [FromQuery] Guid? itemId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Preview([FromBody] PluginConfiguration settings, [FromQuery] int pick, [FromQuery] Guid? itemId, [FromQuery] string? poster, [FromQuery] bool textless, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (itemId is { } id)
@@ -181,7 +183,12 @@ public class StatusController : ControllerBase
                 return NotFound();
             }
 
-            var made = await _posters.PreviewAsync(chosen, settings, cancellationToken).ConfigureAwait(false);
+            if (poster is not null && !ValidPath(poster))
+            {
+                return BadRequest();
+            }
+
+            var made = await _posters.PreviewAsync(chosen, settings, cancellationToken, poster is null ? null : new Pin(poster, textless)).ConfigureAwait(false);
             return made is null ? NotFound() : File(made, "image/jpeg");
         }
 
@@ -203,4 +210,134 @@ public class StatusController : ControllerBase
 
         return NotFound();
     }
+
+    /// <summary>
+    /// Titles to pick a poster for, by name.
+    /// </summary>
+    /// <param name="q">What was typed.</param>
+    /// <returns>Up to 30 titles.</returns>
+    [HttpGet("Picker/Find")]
+    public IActionResult FindTitles([FromQuery] string? q)
+        => Ok(_posters.Find(q ?? string.Empty).Select(Row));
+
+    /// <summary>
+    /// A show's seasons.
+    /// </summary>
+    /// <param name="id">The show.</param>
+    /// <returns>Its seasons.</returns>
+    [HttpGet("Picker/{id}/Seasons")]
+    public IActionResult Seasons([FromRoute] Guid id)
+        => _posters.GetItem(id) is MediaBrowser.Controller.Entities.TV.Series show ? Ok(_posters.SeasonsOf(show).Select(Row)) : NotFound();
+
+    /// <summary>
+    /// The titles with a picked poster.
+    /// </summary>
+    /// <returns>The titles.</returns>
+    [HttpGet("Picker/Pinned")]
+    public IActionResult Pinned()
+        => Ok(Pins.All().Select(_posters.GetItem).OfType<MediaBrowser.Controller.Entities.BaseItem>()
+            .OrderBy(PosterService.Label, StringComparer.OrdinalIgnoreCase).Select(Row));
+
+    /// <summary>
+    /// Every poster TMDb has for a title, and the one picked (if any).
+    /// </summary>
+    /// <param name="id">The title.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The title and its posters.</returns>
+    [HttpGet("Picker/{id}")]
+    public async Task<IActionResult> Posters([FromRoute] Guid id, CancellationToken cancellationToken)
+    {
+        var item = _posters.GetItem(id);
+        if (item is null || !PosterService.Handles(item))
+        {
+            return NotFound();
+        }
+
+        var posters = await _posters.PostersAsync(item, cancellationToken).ConfigureAwait(false);
+        var pin = Pins.Get(item.Id);
+        return Ok(new
+        {
+            title = Row(item),
+            locked = PosterService.LeaveAlone(item),
+            pin = pin is null ? null : new { path = pin.Path, textless = pin.Textless, own = pin.Own is not null },
+            posters = posters.Select(p => new { path = p.Path, language = p.Language, width = p.Width, height = p.Height, vote = p.Vote, votes = p.Votes, fromShow = p.FromShow })
+        });
+    }
+
+    /// <summary>
+    /// Picks a poster for a title and puts it on now: a TMDb poster, or (own) the poster it has in Jellyfin.
+    /// </summary>
+    /// <param name="id">The title.</param>
+    /// <param name="request">The pick.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Ok, or why not.</returns>
+    [HttpPost("Picker/{id}")]
+    public async Task<IActionResult> PinPoster([FromRoute] Guid id, [FromBody] PinRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var item = _posters.GetItem(id);
+        if (item is null || !PosterService.Handles(item))
+        {
+            return NotFound();
+        }
+
+        if (!request.Own && (request.Path is null || !ValidPath(request.Path)))
+        {
+            return BadRequest("Pick a poster.");
+        }
+
+        var error = await _posters.PinAsync(item, request.Own ? null : request.Path, request.Textless, cancellationToken).ConfigureAwait(false);
+        return error is null ? Ok() : BadRequest(error);
+    }
+
+    /// <summary>
+    /// Back to the automatic poster for a title.
+    /// </summary>
+    /// <param name="id">The title.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Ok.</returns>
+    [HttpDelete("Picker/{id}")]
+    public async Task<IActionResult> Unpin([FromRoute] Guid id, CancellationToken cancellationToken)
+    {
+        var item = _posters.GetItem(id);
+        if (item is null)
+        {
+            Pins.Remove(id);
+            return Ok();
+        }
+
+        await _posters.UnpinAsync(item, cancellationToken).ConfigureAwait(false);
+        return Ok();
+    }
+
+    // a TMDb image path: "/" and letters, digits, "_", "-", "." only
+    private static bool ValidPath(string path)
+        => path.Length is > 1 and < 80 && path[0] == '/' && path.Skip(1).All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.') && !path.Contains("..", StringComparison.Ordinal);
+
+    // a title in the picker's lists; tag is its current poster's version, for the thumbnail link
+    private static object Row(MediaBrowser.Controller.Entities.BaseItem item) => new
+    {
+        id = item.Id.ToString("N"),
+        label = PosterService.Label(item),
+        type = item.GetType().Name,
+        pinned = Pins.Get(item.Id) is not null,
+        tag = item.HasImage(MediaBrowser.Model.Entities.ImageType.Primary, 0)
+            ? item.GetImageInfo(MediaBrowser.Model.Entities.ImageType.Primary, 0)?.DateModified.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : null
+    };
+}
+
+/// <summary>
+/// A poster picked in the picker.
+/// </summary>
+public sealed class PinRequest
+{
+    /// <summary>Gets or sets the TMDb path.</summary>
+    public string? Path { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the poster has no text on it.</summary>
+    public bool Textless { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether to keep the poster picked in Jellyfin instead.</summary>
+    public bool Own { get; set; }
 }

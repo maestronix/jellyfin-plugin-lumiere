@@ -32,7 +32,7 @@ public static class ArtRenderer
     /// <returns>JPEG bytes.</returns>
     public static byte[] Backdrop(byte[] source, bool fade)
     {
-        using var image = Image.Load<Rgba32>(source);
+        using var image = Imaging.Load(source);
         if (image.Width > MaxBackdropWidth)
         {
             image.Mutate(c => c.Resize(MaxBackdropWidth, 0, KnownResamplers.Lanczos3));
@@ -75,7 +75,7 @@ public static class ArtRenderer
     /// <returns>JPEG bytes.</returns>
     public static byte[] EpisodeCard(byte[] source, string? label, string? title)
     {
-        using var image = Image.Load<Rgba32>(source);
+        using var image = Imaging.Load(source);
         image.Mutate(c => c.Resize(new ResizeOptions { Size = new Size(EpisodeWidth, EpisodeHeight), Mode = ResizeMode.Crop, Position = AnchorPositionMode.Center, Sampler = KnownResamplers.Lanczos3 }));
         if (label is not null)
         {

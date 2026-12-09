@@ -120,6 +120,30 @@
             #BetterPostersConfigPage .bp-preview-frame span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; color: var(--bp-dim); font-size: .85em; }
             #BetterPostersConfigPage .bp-preview-frame [hidden] { display: none; }
             #BetterPostersConfigPage .bp-preview-title { color: var(--bp-dim); font-size: .85em; min-height: 1.2em; margin-bottom: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            /* poster picker */
+            #BetterPostersConfigPage .bp-pick-search { width: 100%; }
+            #BetterPostersConfigPage .bp-pick-list { margin-top: 10px; border: 1px solid var(--bp-line); border-radius: 12px; overflow: hidden; }
+            #BetterPostersConfigPage .bp-pick-list button { display: flex; width: 100%; align-items: center; gap: 12px; padding: 8px 12px; border: 0; border-top: 1px solid var(--bp-line); background: transparent; color: #fff; font: inherit; font-size: .9em; text-align: left; cursor: pointer; }
+            #BetterPostersConfigPage .bp-pick-list button:first-child { border-top: 0; }
+            #BetterPostersConfigPage .bp-pick-list button:hover { background: rgba(255,255,255,.06); }
+            #BetterPostersConfigPage .bp-pick-list img, #BetterPostersConfigPage .bp-pick-list .bp-pick-noimg { flex: 0 0 auto; width: 30px; height: 45px; border-radius: 4px; object-fit: cover; background: rgba(255,255,255,.08); }
+            #BetterPostersConfigPage .bp-pick-list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            #BetterPostersConfigPage .bp-pick-list i, #BetterPostersConfigPage .bp-pick-chip { font-style: normal; font-size: .75em; color: var(--bp-dim); padding: 3px 8px; border-radius: 99px; background: rgba(255,255,255,.07); white-space: nowrap; }
+            #BetterPostersConfigPage .bp-pick-list i.on, #BetterPostersConfigPage .bp-pick-chip.on { color: #fff; background: var(--bp-accent); }
+            #BetterPostersConfigPage .bp-pick-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 16px 0 4px; }
+            #BetterPostersConfigPage .bp-pick-head b { font-size: 1.05em; }
+            #BetterPostersConfigPage .bp-pick-head .bp-btn { padding: 7px 12px; font-size: .86em; }
+            #BetterPostersConfigPage .bp-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin-top: 12px; max-height: 620px; overflow: auto; padding: 2px; }
+            #BetterPostersConfigPage .bp-pick-card { appearance: none; position: relative; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.05); cursor: pointer; aspect-ratio: 2 / 3; color: #fff; font: inherit; }
+            #BetterPostersConfigPage .bp-pick-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+            #BetterPostersConfigPage .bp-pick-card:hover { border-color: rgba(255,255,255,.4); }
+            #BetterPostersConfigPage .bp-pick-card.on { border-color: var(--bp-accent); }
+            #BetterPostersConfigPage .bp-pick-card em { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 5px; font-style: normal; font-size: .68em; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.85)); display: flex; justify-content: space-between; gap: 4px; }
+            #BetterPostersConfigPage .bp-pick-view { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding: 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--bp-line); }
+            #BetterPostersConfigPage .bp-pick-view .bp-preview-frame { margin: 0; max-width: 220px; flex: 0 0 220px; }
+            #BetterPostersConfigPage .bp-pick-view > div:last-child { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+            #BetterPostersConfigPage .bp-pick-view p { margin: 0; color: var(--bp-dim); font-size: .88em; line-height: 1.45; }
+            #BetterPostersConfigPage .bp-pick-msg { color: var(--bp-dim); font-size: .88em; padding: 12px 2px; }
             @media (min-width: 1180px) {
                 #BetterPostersConfigPage .bp { max-width: 1260px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 20px; align-items: start; }
                 #BetterPostersConfigPage .bp > * { grid-column: 1; }
@@ -167,6 +191,7 @@
                         <a href="#bp-look" data-to="bp-look">Look</a>
                         <a href="#bp-badges" data-to="bp-badges">Badges</a>
                         <a href="#bp-art" data-to="bp-art">Backdrops</a>
+                        <a href="#bp-pick" data-to="bp-pick">Pick posters</a>
                         <a href="#bp-updating" data-to="bp-updating">Updating</a>
                         <a href="#bp-advanced" data-to="bp-advanced">Advanced</a>
                     </nav>
@@ -363,6 +388,35 @@
                         <div class="bp-row">
                             <div class="bp-row-text"><b>Title card on episodes</b><span>"S1 · E3" and the episode's title at the bottom of the thumbnail, in the library's language.</span></div>
                             <label class="bp-switch"><input type="checkbox" id="EpisodeTitleCard" /><i></i></label>
+                        </div>
+                    </section>
+
+                    <section class="bp-card bp-section" id="bp-pick">
+                        <h2>Pick a poster</h2>
+                        <p class="bp-desc">Don't like the poster Lumière chose for a title? Find it and pick any of TMDb's posters: Lumière keeps that one from now on, with your style and badges. Or pick a poster in Jellyfin (⋯ → Edit images) and press "Use my Jellyfin poster" to keep it as it is, with the badges on top.</p>
+                        <input class="bp-input bp-pick-search" id="bpPickSearch" type="search" placeholder="Search movies, shows and collections" autocomplete="off" spellcheck="false" />
+                        <div class="bp-pick-list" id="bpPickResults" hidden></div>
+                        <div id="bpPickBox" hidden>
+                            <div class="bp-pick-head">
+                                <div><b id="bpPickName"></b> <select class="bp-select" id="bpPickSeason" hidden style="min-width:0;margin-left:8px"></select></div>
+                                <div class="bp-orig-btns">
+                                    <button type="button" class="bp-btn" id="bpPickOwn">Use my Jellyfin poster</button>
+                                    <button type="button" class="bp-btn" id="bpPickAuto" hidden>Back to automatic</button>
+                                </div>
+                            </div>
+                            <div class="bp-pick-msg" id="bpPickMsg"></div>
+                            <div class="bp-pick-view" id="bpPickView" hidden>
+                                <div class="bp-preview-frame" id="bpPickFrame"><img id="bpPickImg" alt="" hidden /><span id="bpPickImgMsg">Making the preview…</span></div>
+                                <div>
+                                    <p id="bpPickWhat"></p>
+                                    <div class="bp-orig-btns"><button type="button" class="bp-btn primary" id="bpPickUse">Use this poster</button><button type="button" class="bp-btn" id="bpPickCancel">Cancel</button></div>
+                                </div>
+                            </div>
+                            <div class="bp-pick-grid" id="bpPickGrid"></div>
+                        </div>
+                        <div id="bpPinnedBox" hidden>
+                            <div class="bp-pick-head"><b id="bpPinnedCount"></b></div>
+                            <div class="bp-pick-list" id="bpPinned"></div>
                         </div>
                     </section>
 
@@ -627,6 +681,169 @@
                     }).then(function () { if (config) config.Paused = false; originals(); });
                 });
 
+                // ── poster picker ──
+                // Jellyfin may send names as Id / Label…: read them either way
+                function low(o) {
+                    if (Array.isArray(o)) return o.map(low);
+                    if (!o || typeof o !== 'object') return o;
+                    var r = {}; Object.keys(o).forEach(function (k) { r[k.charAt(0).toLowerCase() + k.slice(1)] = low(o[k]); });
+                    return r;
+                }
+                function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+                function thumb(row) {
+                    if (!row.tag) return el('i', 'bp-pick-noimg');
+                    var img = el('img'); img.loading = 'lazy'; img.alt = '';
+                    img.src = ApiClient.getUrl('Items/' + row.id + '/Images/Primary', { maxHeight: 90, tag: row.tag });
+                    return img;
+                }
+                function rowButton(row, onClick, extra) {
+                    var b = el('button'); b.type = 'button';
+                    b.appendChild(thumb(row));
+                    b.appendChild(el('span', null, row.label));
+                    if (row.pinned) b.appendChild(el('i', 'on', 'Picked'));
+                    if (extra) b.appendChild(extra);
+                    b.addEventListener('click', onClick);
+                    return b;
+                }
+                var pickTimer = 0, pickItem = null, pickShow = null, pickChoice = null, pickUrl = '';
+                $('bpPickSearch').addEventListener('input', function () {
+                    clearTimeout(pickTimer);
+                    var q = this.value.trim();
+                    pickTimer = setTimeout(function () {
+                        var box = $('bpPickResults');
+                        if (q.length < 2) { box.hidden = true; box.innerHTML = ''; return; }
+                        ApiClient.getJSON(ApiClient.getUrl('BetterPosters/Picker/Find', { q: q })).then(function (rows) {
+                            rows = low(rows || []);
+                            box.innerHTML = '';
+                            if (!rows.length) { box.appendChild(el('div', 'bp-pick-msg', 'Nothing found.')); }
+                            rows.forEach(function (r) {
+                                box.appendChild(rowButton(r, function () { box.hidden = true; openPick(r.id, r.type === 'Series' ? r : null); }, el('i', null, r.type === 'BoxSet' ? 'Collection' : r.type === 'Series' ? 'Show' : 'Movie')));
+                            });
+                            box.hidden = false;
+                        });
+                    }, 250);
+                });
+                function seasons(show) {
+                    var sel = $('bpPickSeason');
+                    sel.hidden = true; sel.innerHTML = '';
+                    if (!show) return;
+                    ApiClient.getJSON(ApiClient.getUrl('BetterPosters/Picker/' + show.id + '/Seasons')).then(function (list) {
+                        list = low(list || []);
+                        if (!list.length) return;
+                        var o = el('option', null, 'The show'); o.value = show.id; sel.appendChild(o);
+                        list.forEach(function (s) { var x = el('option', null, s.label.split(' · ').pop() + (s.pinned ? ' (picked)' : '')); x.value = s.id; sel.appendChild(x); });
+                        sel.value = pickItem;
+                        sel.hidden = false;
+                    });
+                }
+                $('bpPickSeason').addEventListener('change', function () { openPick(this.value, pickShow, true); });
+                function openPick(id, show, keepSeasons) {
+                    pickItem = id; pickChoice = null;
+                    if (!keepSeasons) { pickShow = show; seasons(show); }
+                    $('bpPickBox').hidden = false;
+                    $('bpPickView').hidden = true;
+                    $('bpPickGrid').innerHTML = '';
+                    $('bpPickMsg').textContent = 'Asking TMDb for its posters…';
+                    ApiClient.getJSON(ApiClient.getUrl('BetterPosters/Picker/' + id)).then(function (d) {
+                        if (pickItem !== id) return;
+                        d = low(d);
+                        $('bpPickName').textContent = d.title.label;
+                        $('bpPickAuto').hidden = !d.pin;
+                        $('bpPickOwn').disabled = !!d.locked;
+                        var msg = d.locked ? 'This title is locked or tagged lumiere-skip, so Lumière leaves it alone. Unlock it in Jellyfin to pick a poster.'
+                            : d.pin ? (d.pin.own ? 'Using your Jellyfin poster with the badges on top.' : 'Using the poster you picked (outlined below).')
+                            : 'Automatic: Lumière picks the best poster.';
+                        if (!d.posters.length) msg += ' TMDb has no posters for it.';
+                        $('bpPickMsg').textContent = msg;
+                        var grid = $('bpPickGrid');
+                        d.posters.forEach(function (p) {
+                            var c = el('button', 'bp-pick-card' + (d.pin && d.pin.path === p.path ? ' on' : '')); c.type = 'button';
+                            c.title = (p.language ? 'Text in ' + p.language.toUpperCase() : 'No text') + ' · ' + p.width + ' × ' + p.height + (p.votes ? ' · ' + p.votes + ' vote' + (p.votes === 1 ? '' : 's') : '');
+                            var img = el('img'); img.loading = 'lazy'; img.alt = ''; img.referrerPolicy = 'no-referrer';
+                            img.src = 'https://image.tmdb.org/t/p/w342' + p.path;
+                            c.appendChild(img);
+                            var em = el('em');
+                            em.appendChild(el('span', null, p.language ? p.language.toUpperCase() : (p.fromShow ? 'Show · no text' : 'No text')));
+                            em.appendChild(el('span', null, p.width >= 2000 ? 'HD' : p.width < 1000 ? 'Small' : ''));
+                            c.appendChild(em);
+                            if (!d.locked) c.addEventListener('click', function () { choose(p); });
+                            grid.appendChild(c);
+                        });
+                    }, function () { $('bpPickMsg').textContent = 'Couldn\'t load the posters.'; });
+                    $('bpPickBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+                function choose(p) {
+                    pickChoice = p;
+                    var id = pickItem;
+                    $('bpPickView').hidden = false;
+                    $('bpPickImg').hidden = true;
+                    $('bpPickImgMsg').hidden = false;
+                    $('bpPickImgMsg').textContent = 'Making the preview…';
+                    $('bpPickUse').disabled = true;
+                    $('bpPickWhat').textContent = (p.language ? 'This poster has its title printed on it (' + p.language.toUpperCase() + '), so Lumière only adds the badges.' : 'A clean poster: Lumière adds the logo, info line and badges in your style.')
+                        + (p.width && p.width < 1000 ? ' It\'s small (' + p.width + ' px wide), so it may look soft on a TV.' : '');
+                    var c = {}; Object.keys(config).forEach(function (k) { c[k] = config[k]; });
+                    var r = read(); Object.keys(r).forEach(function (k) { c[k] = r[k]; });
+                    fetch(ApiClient.getUrl('BetterPosters/Preview', { itemId: id, poster: p.path, textless: !p.language }), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'MediaBrowser Token="' + ApiClient.accessToken() + '"' },
+                        body: JSON.stringify(c)
+                    }).then(function (res) { if (!res.ok) throw new Error(); return res.blob(); }).then(function (b) {
+                        if (pickChoice !== p) return;
+                        if (pickUrl) URL.revokeObjectURL(pickUrl);
+                        pickUrl = URL.createObjectURL(b);
+                        $('bpPickImg').src = pickUrl;
+                        $('bpPickImg').hidden = false;
+                        $('bpPickImgMsg').hidden = true;
+                        $('bpPickUse').disabled = false;
+                    }, function () { if (pickChoice === p) $('bpPickImgMsg').textContent = 'The preview couldn\'t be made.'; });
+                    $('bpPickView').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+                function pin(body, done) {
+                    return fetch(ApiClient.getUrl('BetterPosters/Picker/' + pickItem), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'MediaBrowser Token="' + ApiClient.accessToken() + '"' },
+                        body: JSON.stringify(body)
+                    }).then(function (res) {
+                        return res.ok ? null : res.text().then(function (t) { return (t || 'That didn\'t work.').replace(/^"|"$/g, ''); });
+                    }).then(function (err) {
+                        Dashboard.hideLoadingMsg();
+                        if (err) Dashboard.alert({ message: err }); else if (done) Dashboard.alert({ message: done });
+                        openPick(pickItem, pickShow, true);
+                        pinned();
+                    });
+                }
+                $('bpPickUse').addEventListener('click', function () {
+                    if (!pickChoice) return;
+                    Dashboard.showLoadingMsg();
+                    pin({ Path: pickChoice.path, Textless: !pickChoice.language }, 'Done: the new poster is on. Apps may show the old one until they refresh.');
+                });
+                $('bpPickCancel').addEventListener('click', function () { pickChoice = null; $('bpPickView').hidden = true; });
+                $('bpPickOwn').addEventListener('click', function () {
+                    if (!confirm('Keep the poster this title has in Jellyfin right now, with the badges on top? Pick it first in Jellyfin: ⋯ → Edit images.')) return;
+                    Dashboard.showLoadingMsg();
+                    pin({ Own: true }, 'Done: your Jellyfin poster is kept, with the badges on top.');
+                });
+                $('bpPickAuto').addEventListener('click', function () {
+                    Dashboard.showLoadingMsg();
+                    fetch(ApiClient.getUrl('BetterPosters/Picker/' + pickItem), { method: 'DELETE', headers: auth() }).then(function () {
+                        Dashboard.hideLoadingMsg();
+                        openPick(pickItem, pickShow, true);
+                        pinned();
+                    });
+                });
+                function pinned() {
+                    ApiClient.getJSON(ApiClient.getUrl('BetterPosters/Picker/Pinned')).then(function (rows) {
+                        rows = low(rows || []);
+                        $('bpPinnedBox').hidden = !rows.length;
+                        $('bpPinnedCount').textContent = rows.length + ' title' + (rows.length === 1 ? '' : 's') + ' with a poster picked by hand';
+                        var box = $('bpPinned'); box.innerHTML = '';
+                        rows.forEach(function (r) {
+                            box.appendChild(rowButton({ id: r.id, label: r.label, tag: r.tag }, function () { openPick(r.id, null); }, el('i', 'on', 'Picked')));
+                        });
+                    }, function () { $('bpPinnedBox').hidden = true; });
+                }
+
                 // ── live preview ──
                 var pick = 0, previewTimer = 0, previewCtl = null, previewUrl = '';
                 function preview(now) {
@@ -732,6 +949,7 @@
                     load().then(function () { Dashboard.hideLoadingMsg(); preview(true); }, Dashboard.hideLoadingMsg);
                     check();
                     spy();
+                    pinned();
                 });
                 page.addEventListener('pagehide', function () { clearTimeout(poll); });
             })();

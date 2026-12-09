@@ -51,7 +51,7 @@ public enum PosterResult
 /// (from Jellyfin's own scan of the file) and saves it as the title's poster. Remembers what each title got,
 /// so later runs only touch titles whose poster or quality changed (new titles, upgraded files, new settings).
 /// </summary>
-public sealed class PosterService : IDisposable
+public sealed partial class PosterService : IDisposable
 {
     /// <summary>The name the original Better Posters plugin uses for its image fetcher.</summary>
     public const string OriginalFetcherName = "Better Posters";
@@ -67,15 +67,12 @@ public sealed class PosterService : IDisposable
     private readonly StudioPosterBuilder _studio;
     // three titles at a time: posters are mostly downloading, so this is ~3x faster without loading the server
     private readonly SemaphoreSlim _gate = new(3, 3);
-    private readonly ConcurrentDictionary<Guid, string> _applied = new();
-    private readonly object _saveLock = new();
+    private static readonly JsonStore<Guid, string> Applied = new("applied.json");
     private readonly object _coverageLock = new();
     private (int Done, int Total)? _coverage;
     private DateTime _coverageAt;
     private List<BaseItem>? _previewItems;
     private DateTime _previewAt;
-    private Timer? _saveTimer;
-    private bool _loaded;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PosterService"/> class.
@@ -107,8 +104,6 @@ public sealed class PosterService : IDisposable
 
     private static PluginConfiguration Config => Plugin.Instance?.Configuration ?? new PluginConfiguration();
 
-    private static string StatePath => Path.Combine(Plugin.Instance?.DataFolderPath ?? Path.GetTempPath(), "applied.json");
-
     /// <summary>
     /// Whether a title is one this plugin handles at all.
     /// </summary>
@@ -122,60 +117,6 @@ public sealed class PosterService : IDisposable
     /// <param name="item">The title.</param>
     /// <returns>True for seasons and collections.</returns>
     public static bool StudioOnly(BaseItem item) => item is Season or BoxSet;
-
-    /// <summary>
-    /// Reads a title's real quality: a movie's own file, or for a show the best of its newest episodes.
-    /// </summary>
-    /// <param name="item">The title.</param>
-    /// <param name="settings">The settings deciding which extras are drawn (the saved ones when null).</param>
-    /// <returns>The quality, or null if there's no video file.</returns>
-    public QualityInfo? ResolveQuality(BaseItem item, PluginConfiguration? settings = null)
-        => ReadQuality(item)?.For(settings ?? Config);
-
-    private QualityInfo? ReadQuality(BaseItem item)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-        if (item is BoxSet set)
-        {
-            // a collection: the best of its films
-            QualityInfo? bestFilm = null;
-            foreach (var film in set.GetLinkedChildren().OfType<Movie>().Take(40))
-            {
-                bestFilm = QualityInfo.Best(bestFilm, With3D(film, QualityInfo.FromStreams(_mediaSourceManager.GetMediaStreams(new MediaStreamQuery { ItemId = film.Id }))));
-            }
-
-            return bestFilm;
-        }
-
-        if (item is Series or Season)
-        {
-            var episodes = _libraryManager.GetItemList(new InternalItemsQuery
-            {
-                Parent = item,
-                IncludeItemTypes = [BaseItemKind.Episode],
-                Recursive = true,
-                IsVirtualItem = false
-            });
-
-            QualityInfo? best = null;
-            foreach (var episode in episodes.OrderByDescending(e => e.DateCreated).Take(30))
-            {
-                var q = QualityInfo.FromStreams(_mediaSourceManager.GetMediaStreams(new MediaStreamQuery { ItemId = episode.Id }));
-                best = QualityInfo.Best(best, q);
-            }
-
-            return best;
-        }
-
-        // a film with several versions (a 4K and a 1080p file): the best of them
-        QualityInfo? bestVersion = null;
-        foreach (var version in Versions(item))
-        {
-            bestVersion = QualityInfo.Best(bestVersion, With3D(version, QualityInfo.FromStreams(_mediaSourceManager.GetMediaStreams(new MediaStreamQuery { ItemId = version.Id }))));
-        }
-
-        return bestVersion;
-    }
 
     /// <summary>
     /// A film and all its other versions (a 4K and a 1080p file of the same film), main version first; just the
@@ -225,123 +166,6 @@ public sealed class PosterService : IDisposable
         return item.IsLocked || Tagged(item) || Tagged(owner) || owner?.IsLocked == true;
     }
 
-    /// <summary>
-    /// Before a title's poster is replaced for the first time, keeps a copy of the one it had.
-    /// </summary>
-    /// <param name="item">The title.</param>
-    public void KeepOriginal(BaseItem item)
-    {
-        if (_applied.ContainsKey(item.Id))
-        {
-            return;   // its poster is already one of Lumière's
-        }
-
-        try
-        {
-            var path = item.HasImage(ImageType.Primary, 0) ? item.GetImagePath(ImageType.Primary, 0) : null;
-            if (!string.IsNullOrEmpty(path) && !path.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            {
-                Originals.Keep(item.Id, path);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            _logger.LogWarning(ex, "Lumière: couldn't keep a copy of the original poster of {Name}", item.Name);
-        }
-    }
-
-    private static int s_restoring;
-    private static int s_restoreDone;
-    private static int s_restoreTotal;
-
-    /// <summary>
-    /// Gets where putting the original posters back is at.
-    /// </summary>
-    public static (bool Running, int Done, int Total) RestoreState => (Volatile.Read(ref s_restoring) == 1, Volatile.Read(ref s_restoreDone), Volatile.Read(ref s_restoreTotal));
-
-    /// <summary>
-    /// Puts every kept original poster back, and pauses Lumière so they stay (it can be resumed in the settings).
-    /// </summary>
-    /// <param name="cancellationToken">Cancellation.</param>
-    /// <returns>How many were put back, or -1 when it's already running.</returns>
-    public async Task<int> RestoreAsync(CancellationToken cancellationToken)
-    {
-        if (Interlocked.CompareExchange(ref s_restoring, 1, 0) != 0)
-        {
-            return -1;
-        }
-
-        try
-        {
-            if (Plugin.Instance is { } plugin)
-            {
-                plugin.Configuration.Paused = true;
-                plugin.SaveConfiguration();
-            }
-
-            var keys = Originals.AllKeys();
-            Volatile.Write(ref s_restoreTotal, keys.Count);
-            Volatile.Write(ref s_restoreDone, 0);
-            var restored = 0;
-            foreach (var key in keys)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                // "id" = the poster (or an episode's thumbnail); "id:backdrop:N" = a backdrop
-                var parts = key.Split(':');
-                var type = parts.Length == 3 && parts[1] == "backdrop" ? ImageType.Backdrop : ImageType.Primary;
-                int? imageIndex = type == ImageType.Backdrop && int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
-                var path = Originals.Get(key);
-                var item = Guid.TryParse(parts[0], out var id) ? _libraryManager.GetItemById(id) : null;
-                if (path is not null && item is not null)
-                {
-                    await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    try
-                    {
-                        var mime = Path.GetExtension(path).ToLowerInvariant() switch
-                        {
-                            ".png" => "image/png",
-                            ".webp" => "image/webp",
-                            _ => "image/jpeg"
-                        };
-                        await using (var file = File.OpenRead(path))
-                        {
-                            await _providerManager.SaveImage(item, file, mime, type, imageIndex, cancellationToken).ConfigureAwait(false);
-                        }
-
-                        await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
-                        if (type == ImageType.Primary)
-                        {
-                            _applied.TryRemove(item.Id, out _);
-                        }
-
-                        ExtraArt.Forget(key);
-                        Originals.Forget(key);
-                        restored++;
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-                    {
-                        _logger.LogWarning(ex, "Lumière: couldn't put back the original image of {Name}", item.Name);
-                    }
-                    finally
-                    {
-                        _gate.Release();
-                    }
-                }
-
-                Interlocked.Increment(ref s_restoreDone);
-            }
-
-            ScheduleSave();
-            _logger.LogInformation("Lumière: put back {Count} original posters; Lumière is paused", restored);
-            return restored;
-        }
-        finally
-        {
-            Volatile.Write(ref s_restoring, 0);
-        }
-    }
-
     /// <summary>The tag that keeps Lumière away from a title.</summary>
     public const string SkipTag = "lumiere-skip";
 
@@ -358,105 +182,6 @@ public sealed class PosterService : IDisposable
         ArgumentNullException.ThrowIfNull(config);
         return config.Style == PosterStyle.Studio || (!StudioOnly(item) && !string.IsNullOrWhiteSpace(item.GetProviderId(MetadataProvider.Imdb)));
     }
-
-    // what only the file name / Jellyfin's item says: 3D (Jellyfin's "3D format", from tags like 3D / HSBS / HOU /
-    // MVC in the file name, or set by hand) and IMAX ("IMAX" in the file or folder name, or a version's name)
-    private static QualityInfo? With3D(BaseItem item, QualityInfo? quality)
-    {
-        if (quality is null)
-        {
-            return null;
-        }
-
-        var threeD = item is Video { Video3DFormat: not null };
-        var imax = IsImax(item.Path) || (item is Video v && v.LocalAlternateVersions?.Any(IsImax) == true);
-        var edition = EditionOf(item.Path, item.Name);
-        return threeD || imax || edition is not null ? quality with { ThreeD = threeD, Imax = imax, Edition = edition } : quality;
-    }
-
-    private static readonly (System.Text.RegularExpressions.Regex Pattern, string Label)[] Editions =
-    [
-        (new(@"director'?s[ ._-]*cut", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "DIRECTOR'S CUT"),
-        (new(@"(?<![a-z])extended([ ._-]*(cut|edition|version))?(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "EXTENDED EDITION"),
-        (new(@"(?<![a-z])ultimate[ ._-]*(cut|edition)", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "ULTIMATE EDITION"),
-        (new(@"(?<![a-z])final[ ._-]*cut(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "FINAL CUT"),
-        (new(@"(?<![a-z])special[ ._-]*edition(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "SPECIAL EDITION"),
-        (new(@"(?<![a-z])unrated(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "UNRATED"),
-        (new(@"(?<![a-z])uncut(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "UNCUT"),
-        (new(@"(?<![a-z])theatrical([ ._-]*(cut|edition|version))?(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "THEATRICAL CUT"),
-        (new(@"(?<![a-z])remastered(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "REMASTERED"),
-        (new(@"(?<![a-z])criterion(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "CRITERION"),
-        (new(@"(?<![a-z])(\d+(st|nd|rd|th))[ ._-]*anniversary([ ._-]*edition)?", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "ANNIVERSARY EDITION")
-    ];
-
-    /// <summary>
-    /// The edition named in a file or folder name: Jellyfin's "{edition-...}" tag first ("{edition-Extended}" is
-    /// "EXTENDED EDITION"), otherwise common names like "Director's Cut" or "Unrated". IMAX is its own badge.
-    /// </summary>
-    /// <param name="path">The file path.</param>
-    /// <param name="title">The title, so words of it ("Uncut Gems", "Final Cut") aren't taken for an edition.</param>
-    /// <returns>The edition in capitals, or null.</returns>
-    internal static string? EditionOf(string? path, string? title = null)
-    {
-        if (string.IsNullOrEmpty(path))
-        {
-            return null;
-        }
-
-        var tag = System.Text.RegularExpressions.Regex.Match(path, @"\{edition-([^}]+)\}", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        if (tag.Success)
-        {
-            // "IMAX" / "IMAX Enhanced" is shown by the IMAX badge: what's left, if anything, is the edition
-            var text = System.Text.RegularExpressions.Regex.Replace(tag.Groups[1].Value, @"(?<![a-z])imax([ ._-]*enhanced)?(?![a-z])", string.Empty, System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim(' ', '-', '.', '_');
-            if (text.Length == 0)
-            {
-                return null;
-            }
-
-            foreach (var (pattern, label) in Editions)
-            {
-                if (pattern.IsMatch(text))
-                {
-                    return label;
-                }
-            }
-
-            text = text.ToUpperInvariant();
-            return text.Contains("CUT", StringComparison.Ordinal) || text.Contains("EDITION", StringComparison.Ordinal) || text.Contains("VERSION", StringComparison.Ordinal)
-                ? text
-                : text + " EDITION";
-        }
-
-        // the file name only, without the title, and only what comes after the year when there is one:
-        // "Aliens.1986.Directors.Cut.1080p" -> ".Directors.Cut.1080p"
-        var name = System.IO.Path.GetFileNameWithoutExtension(path);
-        if (!string.IsNullOrWhiteSpace(title))
-        {
-            var words = System.Text.RegularExpressions.Regex.Split(title.Trim(), @"[\s._-]+").Where(w => w.Length > 0).Select(System.Text.RegularExpressions.Regex.Escape);
-            name = System.Text.RegularExpressions.Regex.Replace(name, string.Join(@"[\s._:'-]*", words), " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        }
-
-        var year = System.Text.RegularExpressions.Regex.Match(name, @"(?<!\d)(19|20)\d{2}(?!\d)");
-        if (year.Success)
-        {
-            name = name[(year.Index + 4)..];
-        }
-
-        foreach (var (pattern, label) in Editions)
-        {
-            if (pattern.IsMatch(name))
-            {
-                return label;
-            }
-        }
-
-        return null;
-    }
-
-    // "IMAX" as its own word: "Dune (2021) {edition-IMAX}", "Oppenheimer.2023.IMAX.2160p" - not inside another word
-    internal static bool IsImax(string? path)
-        => !string.IsNullOrEmpty(path)
-        && System.Text.RegularExpressions.Regex.IsMatch(path, "(?<![A-Za-z])IMAX(?![A-Za-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>
     /// Whether posters should be put on this title's library.
@@ -537,11 +262,12 @@ public sealed class PosterService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(item);
         var config = ForItem(item, Config);
-        if (config.Style == PosterStyle.Studio)
+        var pin = Pins.Get(item.Id);
+        if (config.Style == PosterStyle.Studio || pin is not null)
         {
             try
             {
-                var studio = await _studio.BuildAsync(item, config.EnableQualityTags ? quality : null, config, cancellationToken, miss).ConfigureAwait(false);
+                var studio = await _studio.BuildAsync(item, config.EnableQualityTags ? quality : null, config, cancellationToken, miss, pin).ConfigureAwait(false);
                 if (studio is not null)
                 {
                     return (HttpStatusCode.OK, studio);
@@ -625,15 +351,16 @@ public sealed class PosterService : IDisposable
         var config = ForItem(item, Config);
         var imdbId = item.GetProviderId(MetadataProvider.Imdb);
         var studioOnly = StudioOnly(item);
-        if (config.Paused || !Eligible(item, config) || !IsEnabledFor(item) || LeaveAlone(item))
+        var pin = Pins.Get(item.Id);
+        if (config.Paused || (!Eligible(item, config) && pin is null) || !IsEnabledFor(item) || LeaveAlone(item))
         {
             return PosterResult.Skipped;
         }
 
-        EnsureLoaded();
         var url = studioOnly || string.IsNullOrWhiteSpace(imdbId) ? string.Empty : BetterPosterUrlBuilder.Build(imdbId, config);
         var quality = config.EnableQualityTags ? ResolveQuality(item, config) : null;
-        var signature = string.Join('|', StateVersion, StyleKey(config), url, config.EnableQualityTags ? quality?.Key ?? "none" : "off");
+        var signature = string.Join('|', StateVersion, StyleKey(config), url, config.EnableQualityTags ? quality?.Key ?? "none" : "off")
+            + (pin is null ? string.Empty : "|pin:" + pin.Key);
         if (config.EnableQualityTags && quality is not null)
         {
             // uploaded badge images this poster uses: new artwork redoes just those posters
@@ -650,9 +377,8 @@ public sealed class PosterService : IDisposable
             signature += "|lang:" + (LanguageLine.For(quality, config)?.Key ?? "none");
         }
 
-
         var versions = Versions(item);
-        if (!force && versions.All(v => _applied.TryGetValue(v.Id, out var had) && had == signature && v.HasImage(ImageType.Primary, 0)))
+        if (!force && versions.All(v => Applied.TryGet(v.Id, out var had) && had == signature && v.HasImage(ImageType.Primary, 0)))
         {
             return PosterResult.Unchanged;
         }
@@ -689,10 +415,10 @@ public sealed class PosterService : IDisposable
                 using var stream = new MemoryStream(bytes);
                 await _providerManager.SaveImage(version, stream, "image/jpeg", ImageType.Primary, null, cancellationToken).ConfigureAwait(false);
                 await version.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
-                _applied[version.Id] = signature;
+                Applied.Set(version.Id, signature);
+                Pins.MarkMade(version.Id, bytes);
             }
 
-            ScheduleSave();
             return PosterResult.Updated;
         }
         catch (OperationCanceledException)
@@ -724,8 +450,7 @@ public sealed class PosterService : IDisposable
                 return c;
             }
 
-            EnsureLoaded();
-            var config = Config;
+                var config = Config;
             int done = 0, total = 0;
             foreach (var item in _libraryManager.GetItemList(new InternalItemsQuery
             {
@@ -740,7 +465,7 @@ public sealed class PosterService : IDisposable
                 }
 
                 total++;
-                if (_applied.ContainsKey(item.Id))
+                if (Applied.Contains(item.Id))
                 {
                     done++;
                 }
@@ -795,16 +520,18 @@ public sealed class PosterService : IDisposable
     /// <param name="settings">The settings to use.</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The poster as a JPEG, or null when none can be made.</returns>
-    public async Task<byte[]?> PreviewAsync(BaseItem item, PluginConfiguration settings, CancellationToken cancellationToken)
+    /// <param name="pin">A poster to try instead of the title's own (the poster picker), or null.</param>
+    public async Task<byte[]?> PreviewAsync(BaseItem item, PluginConfiguration settings, CancellationToken cancellationToken, Pin? pin = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(settings);
         settings = ForItem(item, settings);
         var imdbId = item.GetProviderId(MetadataProvider.Imdb);
         var quality = settings.EnableQualityTags ? ResolveQuality(item, settings) : null;
-        if (settings.Style == PosterStyle.Studio)
+        pin ??= Pins.Get(item.Id);
+        if (settings.Style == PosterStyle.Studio || pin is not null)
         {
-            var studio = await _studio.BuildAsync(item, quality, settings, cancellationToken).ConfigureAwait(false);
+            var studio = await _studio.BuildAsync(item, quality, settings, cancellationToken, null, pin).ConfigureAwait(false);
             if (studio is not null)
             {
                 return studio;
@@ -827,8 +554,7 @@ public sealed class PosterService : IDisposable
     /// <returns>True when it hasn't.</returns>
     public bool IsNew(Guid id)
     {
-        EnsureLoaded();
-        return !_applied.ContainsKey(id);
+        return !Applied.Contains(id);
     }
 
     /// <summary>
@@ -836,78 +562,13 @@ public sealed class PosterService : IDisposable
     /// </summary>
     public void Reset()
     {
-        EnsureLoaded();
-        _applied.Clear();
-        ScheduleSave();
+        Applied.Clear();
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        _saveTimer?.Dispose();
-        SaveNow();
+        Stores.FlushAll();
         _gate.Dispose();
-    }
-
-    private void EnsureLoaded()
-    {
-        if (_loaded)
-        {
-            return;
-        }
-
-        lock (_saveLock)
-        {
-            if (_loaded)
-            {
-                return;
-            }
-
-            try
-            {
-                if (File.Exists(StatePath))
-                {
-                    var data = JsonSerializer.Deserialize<Dictionary<Guid, string>>(File.ReadAllText(StatePath));
-                    if (data is not null)
-                    {
-                        foreach (var kv in data)
-                        {
-                            _applied[kv.Key] = kv.Value;
-                        }
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-            {
-                _logger.LogWarning(ex, "Couldn't read {Path}; posters will be checked again", StatePath);
-            }
-
-            _loaded = true;
-        }
-    }
-
-    private void ScheduleSave()
-    {
-        lock (_saveLock)
-        {
-            _saveTimer ??= new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
-            _saveTimer.Change(TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan);
-        }
-    }
-
-    private void SaveNow()
-    {
-        lock (_saveLock)
-        {
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(StatePath)!);
-                File.WriteAllText(StatePath, JsonSerializer.Serialize(_applied.ToDictionary(kv => kv.Key, kv => kv.Value)));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _logger.LogWarning(ex, "Couldn't save {Path}", StatePath);
-            }
-        }
     }
 }

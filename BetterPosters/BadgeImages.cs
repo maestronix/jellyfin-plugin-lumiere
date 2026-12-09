@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using BetterPosters.Providers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
@@ -79,7 +80,7 @@ public static class BadgeImages
         try
         {
             var path = PathOf(k);
-            return File.Exists(path) ? Image.Load<Rgba32>(path) : null;
+            return File.Exists(path) ? Imaging.Load(path) : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ImageFormatException or UnknownImageFormatException)
         {
@@ -132,7 +133,7 @@ public static class BadgeImages
 
         try
         {
-            using var image = Image.Load<Rgba32>(bytes);
+            using var image = Imaging.Load(bytes);
             var box = VisibleBounds(image);
             if (box.Width < 2 || box.Height < 2)
             {
