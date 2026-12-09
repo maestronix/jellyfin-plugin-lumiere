@@ -184,8 +184,9 @@ import json,sys
 d=json.load(open(sys.argv[1])); low=lambda o:{k[0].lower()+k[1:]:v for k,v in o.items()}
 ps=[low(p) for p in d.get('posters', d.get('Posters', []))]
 print(len(ps), file=sys.stderr)
-p=[p for p in ps if p['language']=='en'][1] if len([p for p in ps if p['language']=='en'])>1 else ps[-1]
-print(p['path'], 'false' if p['language'] else 'true')
+en=[p for p in ps if p.get('language')=='en']
+p=en[1] if len(en)>1 else ps[-1]
+print(p['path'], 'false' if p.get('language') else 'true')
 PY
   read -r PPATH PTEXTLESS < "$OUT/picker-choice.txt"
   curl -sS -f "$J/Items/$SID/Images/Primary" -o "$OUT/picker-before.jpg"
