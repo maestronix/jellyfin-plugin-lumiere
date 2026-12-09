@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/ushereats/jellyfin-plugin-lumiere/main/Assets/Catalog.png",
         "versions": [
             {
+                "version": "1.1.84.0",
+                "changelog": "\n### Added\n- **Pick a poster** (new section in the settings): search any movie, show, season or collection, see every poster TMDb has for it, preview it with your style and badges, and keep it. It goes on straight away and stays through every run. **Use my Jellyfin poster** keeps a poster you picked in Jellyfin (\u22ef \u2192 Edit images) with the badges on top, and **Back to automatic** undoes it. Titles with a picked poster are listed in the section.\n\n### Changed\n- **Episode thumbnails are much faster on a first run:** one TMDb call per season instead of one per episode.\n- **Safer image handling:** Lumi\u00e8re now only decodes JPEG, PNG and WebP (anything else is refused before it's read), never parses image metadata (ICC / EXIF), and refuses images over 100 megapixels. This shuts out the known ImageSharp issues, which are in TIFF, GIF, EXR and ICC handling. ImageSharp stays on 3.1.11 because 3.2 needs a paid license key to build.\n- Saved state (what each title got, picked posters) is written the same safe way everywhere: batched a few seconds after changes, swapped in whole so a crash never leaves half a file, and flushed when Jellyfin shuts down.\n- Code cleanup: the three biggest files are split by job, with no change to how posters look (all 110 preview renders are pixel-identical to the previous release).",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.84/lumiere_1.1.84.0.zip",
+                "checksum": "25e7e5093f6b66a1145247260f5405a6",
+                "timestamp": "2026-12-09T07:32:36Z"
+            },
+            {
                 "version": "1.1.79.0",
                 "changelog": "\n### Added\n- **Keep my original images** (Updating section, on by default): turn it off to stop Lumi\u00e8re keeping a copy of each image it replaces and save disk space. Restore can't put back images replaced while it's off. Thanks @maestronix for #14!\n- **Delete kept originals** on the status card: shows how many originals are kept and how much space they take, and deletes them all in one go without touching your current images. Turning the setting off offers to delete the ones already kept.",
                 "targetAbi": "12.0.0.0",
@@ -39,14 +47,6 @@
                 "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.73/lumiere_1.1.73.0.zip",
                 "checksum": "d7374106fcf594c6433d8b36f9563054",
                 "timestamp": "2026-12-06T01:02:59Z"
-            },
-            {
-                "version": "1.1.71.0",
-                "changelog": "\n### Fixed\n- The settings page showed \"Lumi\u00e8re is paused\" even when it wasn't (nothing was actually paused; the banner just didn't hide).",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.71/lumiere_1.1.71.0.zip",
-                "checksum": "ee709437c0d8d8aa0780606ac8aec096",
-                "timestamp": "2026-12-05T23:43:07Z"
             }
         ]
     }

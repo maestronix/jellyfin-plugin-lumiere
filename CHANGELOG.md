@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.84] - 2026-12-09
+
 ### Added
 - **Pick a poster** (new section in the settings): search any movie, show, season or collection, see every poster TMDb has for it, preview it with your style and badges, and keep it. It goes on straight away and stays through every run. **Use my Jellyfin poster** keeps a poster you picked in Jellyfin (⋯ → Edit images) with the badges on top, and **Back to automatic** undoes it. Titles with a picked poster are listed in the section.
 
