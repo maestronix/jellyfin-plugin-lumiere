@@ -20,7 +20,7 @@ public static class Imaging
 
     private static readonly DecoderOptions Options = new()
     {
-        Configuration = new Configuration(new JpegConfigurationModule(), new PngConfigurationModule(), new WebpConfigurationModule()),
+        Configuration = new SixLabors.ImageSharp.Configuration(new JpegConfigurationModule(), new PngConfigurationModule(), new WebpConfigurationModule()),
         MaxFrames = 1,
         SkipMetadata = true
     };
