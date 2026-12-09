@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.79] - 2026-12-09
+
 ### Added
 - **Keep my original images** (Updating section, on by default): turn it off to stop Lumière keeping a copy of each image it replaces and save disk space. Restore can't put back images replaced while it's off. Thanks @maestronix for #14!
 - **Delete kept originals** on the status card: shows how many originals are kept and how much space they take, and deletes them all in one go without touching your current images. Turning the setting off offers to delete the ones already kept.

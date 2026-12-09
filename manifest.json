@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/ushereats/jellyfin-plugin-lumiere/main/Assets/Catalog.png",
         "versions": [
             {
+                "version": "1.1.79.0",
+                "changelog": "\n### Added\n- **Keep my original images** (Updating section, on by default): turn it off to stop Lumi\u00e8re keeping a copy of each image it replaces and save disk space. Restore can't put back images replaced while it's off. Thanks @maestronix for #14!\n- **Delete kept originals** on the status card: shows how many originals are kept and how much space they take, and deletes them all in one go without touching your current images. Turning the setting off offers to delete the ones already kept.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.79/lumiere_1.1.79.0.zip",
+                "checksum": "4f5952776ba319137fd1da8875a55bcf",
+                "timestamp": "2026-12-09T06:42:35Z"
+            },
+            {
                 "version": "1.1.77.0",
                 "changelog": "\n### Added\n- **Backdrops** (new Backdrops & episodes section, off by default): TMDb's best backdrop with no text on it, in 4K when there is one, for movies, shows and collections. A backdrop is only ever replaced by a bigger one. Optional soft fade on the left and bottom so Jellyfin's logo and details stay readable, and 1 to 5 backdrops per title. Thanks @mathieuletyrant for #11!\n- **Episode thumbnails** (off by default): a clean 1920 \u00d7 1080 still from TMDb for every episode in place of a random frame, the show's backdrop when TMDb has no still. Optional title card: \"S1 \u00b7 E3\" and the episode's title, with the library language's letters (French \"\u00c9\", Spanish \"T\"...). Thanks @mathieuletyrant for #12!\n- Both keep the images they replace: **Restore original images** puts backdrops and episode thumbnails back too, and locked or `lumiere-skip` titles are left alone.",
                 "targetAbi": "12.0.0.0",
@@ -39,14 +47,6 @@
                 "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.71/lumiere_1.1.71.0.zip",
                 "checksum": "ee709437c0d8d8aa0780606ac8aec096",
                 "timestamp": "2026-12-05T23:43:07Z"
-            },
-            {
-                "version": "1.1.70.0",
-                "changelog": "\nFixes and features from your feedback on Reddit and GitHub. Thanks everyone who reported things!\n\n### Added\n- **Your original posters are kept**: before Lumi\u00e8re replaces a title's poster for the first time, it keeps a copy of the one it had (including folder.jpg / poster.jpg you made yourself). **Restore original posters** on the status card puts them all back and pauses Lumi\u00e8re so they stay; **Resume** turns it back on. Posters replaced before this version can't be restored this way.\n- **Leave titles alone**: Lumi\u00e8re skips titles you've **locked** in Jellyfin (Edit metadata \u2192 Lock this item) and titles tagged **lumiere-skip** (a show's tag covers its seasons).\n- **Shade on bright posters** (Badges, off by default): a soft dark shade behind the badges when the poster is bright there, so they stay readable on white or light artwork.\n- **Titles with no TMDb or IMDb id** (e.g. anime with AniDB / AniList metadata) are found on TMDb by their name and year in Studio style.\n\n### Fixed\n- **Movies with several versions** (e.g. a 4K and a 1080p file): every version now gets the poster (no more blank entries), and the badges show the best version.\n- **Collections** (and any title TMDb has no logo for) use the logo the title already has in Jellyfin, so collection posters get their logo instead of the name in text.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.70/lumiere_1.1.70.0.zip",
-                "checksum": "c24743e6fc965b338beb0316501fcd52",
-                "timestamp": "2026-12-05T23:24:32Z"
             }
         ]
     }
