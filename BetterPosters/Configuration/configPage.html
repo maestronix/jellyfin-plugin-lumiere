@@ -435,6 +435,18 @@
                             <div class="bp-row-text"><b>Keep my original images</b><span>Keeps a copy of each poster, backdrop and episode thumbnail before Lumière replaces it, so "Restore original images" can put them back. Turn off to save disk space: images replaced from then on (including a folder.jpg or poster.jpg you made yourself) can't be put back.</span></div>
                             <label class="bp-switch"><input type="checkbox" id="KeepOriginals" /><i></i></label>
                         </div>
+                        <div class="bp-row">
+                            <div class="bp-row-text"><b>Optimize posters</b><span>Save Lumière posters as JPEGs, reducing large images to the maximum width below.</span></div>
+                            <label class="bp-switch"><input type="checkbox" id="EnablePosterOptimization" /><i></i></label>
+                        </div>
+                        <div class="bp-row">
+                            <div class="bp-row-text"><b>Maximum poster width</b><span>Smaller posters are never enlarged.</span></div>
+                            <input class="bp-input" id="PosterMaxWidth" type="number" min="1" step="1" />
+                        </div>
+                        <div class="bp-row">
+                            <div class="bp-row-text"><b>JPEG quality</b><span>1–100. Higher values produce larger files.</span></div>
+                            <input class="bp-input" id="PosterJpegQuality" type="number" min="1" max="100" step="1" />
+                        </div>
                         <p class="bp-desc" style="margin:14px 0 0">To keep a title's own poster, <b>lock</b> it in Jellyfin (Edit metadata → Lock this item) or give it the tag <code>lumiere-skip</code> (a show's tag covers its seasons). Lumière leaves those alone.</p>
                     </section>
 
@@ -461,7 +473,7 @@
                 var page = document.querySelector('#BetterPostersConfigPage');
                 var form = page.querySelector('#BetterPostersConfigForm');
                 var $ = function (id) { return page.querySelector('#' + id); };
-                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'PreferOwnLogo', 'LargePosters', 'AdaptiveShade', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles', 'EnableBackdrops', 'BackdropFade', 'EnableEpisodeCards', 'EpisodeTitleCard', 'KeepOriginals'];
+                var CHECKS = ['StudioLogo', 'StudioShowYear', 'EnableTrendTags', 'EnableGenre', 'EnableRating', 'EnableAgeRating', 'EnableQualityTags', 'PreferOwnLogo', 'LargePosters', 'AdaptiveShade', 'TintBadgeImages', 'EnableEdition', 'EnableLanguageBadges', 'ApplyToAllLibraries', 'AutoApplyNewTitles', 'EnableBackdrops', 'BackdropFade', 'EnableEpisodeCards', 'EpisodeTitleCard', 'KeepOriginals', 'EnablePosterOptimization'];
                 var config = null, saved = '', poll = 0;
 
                 function radio(name) { var r = form.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
@@ -485,6 +497,8 @@
                     c.BadgeLanguages = $('BadgeLanguages').value.trim();
                     c.BackdropCount = parseInt($('BackdropCount').value, 10) || 1;
                     c.TmdbApiKey = $('TmdbApiKey').value.trim();
+                    c.PosterMaxWidth = parseInt($('PosterMaxWidth').value, 10) || 900;
+                    c.PosterJpegQuality = parseInt($('PosterJpegQuality').value, 10) || 85;
                     return c;
                 }
                 function fill(c) {
@@ -501,6 +515,8 @@
                     $('BadgeLanguages').value = c.BadgeLanguages || '';
                     $('BackdropCount').value = String([1, 2, 3, 5].indexOf(c.BackdropCount) >= 0 ? c.BackdropCount : 1);
                     $('TmdbApiKey').value = c.TmdbApiKey || '';
+                    $('PosterMaxWidth').value = c.PosterMaxWidth >= 1 ? c.PosterMaxWidth : 900;
+                    $('PosterJpegQuality').value = c.PosterJpegQuality >= 1 && c.PosterJpegQuality <= 100 ? c.PosterJpegQuality : 85;
                     style();
                 }
                 // only the options for the chosen style
