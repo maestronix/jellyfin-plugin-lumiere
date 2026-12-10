@@ -314,9 +314,11 @@ public sealed partial class PosterService : IDisposable
         MissReason? miss)
     {
         var alreadyApplied = Applied.Contains(item.Id);
-        string? path = alreadyApplied
-            ? Originals.Get(item.Id)
-            : item.HasImage(ImageType.Primary, 0) ? item.GetImagePath(ImageType.Primary, 0) : null;
+        var originalPath = Originals.Get(item.Id);
+        var useOriginal = originalPath is not null;
+        string? path = originalPath ?? (alreadyApplied
+            ? null
+            : item.HasImage(ImageType.Primary, 0) ? item.GetImagePath(ImageType.Primary, 0) : null);
 
         if (string.IsNullOrWhiteSpace(path) || path.StartsWith("http", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
         {
@@ -348,7 +350,7 @@ public sealed partial class PosterService : IDisposable
 
             _logger.LogInformation(
                 "Lumière: using the existing {Source} poster for {Name}; no TMDb or btttr.cc poster was available",
-                alreadyApplied ? "original" : "Jellyfin",
+                useOriginal ? "original" : "Jellyfin",
                 item.Name);
 
             return (HttpStatusCode.OK, OptimizePoster(bytes, config));
