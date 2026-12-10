@@ -78,6 +78,10 @@ public class BetterPostersUpdateTask : IScheduledTask, IConfigurableScheduledTas
             Recursive = true,
             IsVirtualItem = false
         })
+        // A secondary movie version is handled together with its primary version; don't enqueue it twice.
+        .Where(i => i is not MediaBrowser.Controller.Entities.Video video
+            || video.PrimaryVersionId is null
+            || video.PrimaryVersionId == video.Id)
         // shows before their seasons
         .OrderBy(i => i is MediaBrowser.Controller.Entities.TV.Season ? 1 : 0)
         .ToList();
