@@ -55,4 +55,15 @@ public class PosterOptimizationTests
 
         Assert.Same(bytes, PosterService.OptimizePoster(bytes, config));
     }
+    [Fact]
+    public void UsesConfiguredMaximumWidth()
+    {
+        var config = new PluginConfiguration { PosterMaxWidth = 1200 };
+        var optimized = PosterService.OptimizePoster(Sample(2000, 1000), config);
+
+        using var image = Image.Load(optimized);
+        Assert.Equal(1200, image.Width);
+        Assert.Equal(600, image.Height);
+    }
+
 }
