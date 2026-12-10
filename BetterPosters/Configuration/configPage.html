@@ -497,12 +497,14 @@
                     c.BadgeLanguages = $('BadgeLanguages').value.trim();
                     c.BackdropCount = parseInt($('BackdropCount').value, 10) || 1;
                     c.TmdbApiKey = $('TmdbApiKey').value.trim();
-                    c.PosterMaxWidth = parseInt($('PosterMaxWidth').value, 10) || 900;
-                    c.PosterJpegQuality = parseInt($('PosterJpegQuality').value, 10) || 85;
+                    var maxWidth = parseInt($('PosterMaxWidth').value, 10);
+                    var jpegQuality = parseInt($('PosterJpegQuality').value, 10);
+                    c.PosterMaxWidth = maxWidth >= 1 ? maxWidth : 900;
+                    c.PosterJpegQuality = jpegQuality >= 1 && jpegQuality <= 100 ? jpegQuality : 85;
                     return c;
                 }
                 function fill(c) {
-                    var def = { StudioLogo: true, StudioShowYear: true, ApplyToAllLibraries: true, AutoApplyNewTitles: true, BackdropFade: true, EpisodeTitleCard: true, KeepOriginals: true };
+                    var def = { StudioLogo: true, StudioShowYear: true, ApplyToAllLibraries: true, AutoApplyNewTitles: true, BackdropFade: true, EpisodeTitleCard: true, KeepOriginals: true, EnablePosterOptimization: true };
                     CHECKS.forEach(function (k) { $(k).checked = c[k] == null ? !!def[k] : !!c[k]; });
                     setRadio('Style', c.Style || 'Studio');
                     setRadio('StudioTopTag', c.StudioTopTag || 'None');
