@@ -481,7 +481,7 @@ public sealed partial class PosterService : IDisposable
             + (pin is null ? string.Empty : "|pin:" + pin.Key);
 
         var versions = Versions(item);
-        var sourceFingerprint = SourceFingerprint(item);
+        var sourceFingerprint = SourceFingerprint(item, versions);
         if (!force && sourceFingerprint is not null && versions.All(v =>
             Applied.TryGet(v.Id, out var had)
             && had.BaseSignature == baseSignature
