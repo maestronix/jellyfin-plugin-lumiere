@@ -29,6 +29,17 @@ public class PosterOptimizationTests
     }
 
     [Fact]
+    public void OptimizedPosterIsEncodedAsJpeg()
+    {
+        var config = new PluginConfiguration { PosterMaxWidth = 900 };
+        var optimized = PosterService.OptimizePoster(Sample(1200, 1800), config);
+
+        Assert.True(optimized.Length >= 2);
+        Assert.Equal(0xFF, optimized[0]);
+        Assert.Equal(0xD8, optimized[1]);
+    }
+
+    [Fact]
     public void DoesNotUpscaleSmallPoster()
     {
         var config = new PluginConfiguration { PosterMaxWidth = 900 };
