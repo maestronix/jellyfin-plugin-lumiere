@@ -107,6 +107,22 @@ public static class BadgeImages
     }
 
     /// <summary>
+    /// Gets the current stamp for the uploaded images used by a previously rendered poster.
+    /// </summary>
+    /// <param name="keys">Comma-separated badge keys saved with the applied poster.</param>
+    /// <returns>The current stamp, or null when no uploaded images were used.</returns>
+    public static string? StampForKeys(string? keys)
+    {
+        if (string.IsNullOrWhiteSpace(keys))
+        {
+            return null;
+        }
+
+        return string.Join(',', keys.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(key => key + "@" + (Stamp(key) ?? "-")));
+    }
+
+    /// <summary>
     /// The keys that have an uploaded image.
     /// </summary>
     /// <returns>The keys.</returns>
