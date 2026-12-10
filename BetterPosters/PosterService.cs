@@ -468,15 +468,44 @@ public sealed partial class PosterService : IDisposable
         }
 
         var url = studioOnly || string.IsNullOrWhiteSpace(imdbId) ? string.Empty : BetterPosterUrlBuilder.Build(imdbId, config);
-        var quality = config.EnableQualityTags ? ResolveQuality(item, config) : null;
-        var signature = string.Join('|', StateVersion, StyleKey(config), url, config.EnableQualityTags ? quality?.Key ?? "none" : "off")
+        var baseSignature = string.Join('|',
+            StateVersion,
+            StyleKey(config),
+            url,
+            config.EnableQualityTags ? "quality-on" : "quality-off",
+            config.EnableLanguageBadges,
+            config.TintBadgeImages,
+            config.EnablePosterOptimization
+                ? "poster-jpeg:" + config.EffectivePosterMaxWidth.ToString(CultureInfo.InvariantCulture) + ":" + config.EffectivePosterJpegQuality.ToString(CultureInfo.InvariantCulture)
+                : "poster-jpeg:off")
             + (pin is null ? string.Empty : "|pin:" + pin.Key);
+
+        var versions = Versions(item);
+        var sourceFingerprint = SourceFingerprint(item);
+        if (!force && sourceFingerprint is not null && versions.All(v =>
+            Applied.TryGet(v.Id, out var had)
+            && had.BaseSignature == baseSignature
+            && had.SourceFingerprint == sourceFingerprint
+            && had.BadgeImageStamp == BadgeImages.StampForKeys(had.BadgeImageKeys)
+            && had.PosterHash is { Length: 64 } savedHash
+            && string.Equals(CurrentPosterHash(v), savedHash, StringComparison.OrdinalIgnoreCase)))
+        {
+            return PosterResult.Unchanged;
+        }
+
+        // Media streams are queried only after the cheap file fingerprint says something changed.
+        var quality = config.EnableQualityTags ? ResolveQuality(item, config) : null;
+        var signature = baseSignature + "|quality:" + (config.EnableQualityTags ? quality?.Key ?? "none" : "off");
+        string? badgeImageKeys = null;
+        string? badgeImageStamp = null;
         if (config.EnableQualityTags && quality is not null)
         {
             // uploaded badge images this poster uses: new artwork redoes just those posters
             var custom = QualityBadgeRenderer.BadgeKeys(quality).Select(k => BadgeImages.Stamp(k) is { } t ? k + "@" + t : null).Where(x => x is not null).ToList();
             if (custom.Count > 0)
             {
+                badgeImageKeys = string.Join(',', custom.Select(x => x!.Split('@')[0]));
+                badgeImageStamp = BadgeImages.StampForKeys(badgeImageKeys);
                 signature += "|img:" + string.Join(',', custom) + (config.TintBadgeImages ? "|tint" : string.Empty);
             }
         }
@@ -485,22 +514,6 @@ public sealed partial class PosterService : IDisposable
         {
             // only when the language row is on, so turning it on doesn't redo posters for everyone else
             signature += "|lang:" + (LanguageLine.For(quality, config)?.Key ?? "none");
-        }
-
-        if (config.EnablePosterOptimization)
-        {
-            signature += "|poster-jpeg:" + config.EffectivePosterMaxWidth.ToString(CultureInfo.InvariantCulture)
-                + ":" + config.EffectivePosterJpegQuality.ToString(CultureInfo.InvariantCulture);
-        }
-
-        var versions = Versions(item);
-        if (!force && versions.All(v =>
-            Applied.TryGet(v.Id, out var had)
-            && had.Signature == signature
-            && had.PosterHash is { Length: 64 } savedHash
-            && string.Equals(CurrentPosterHash(v), savedHash, StringComparison.OrdinalIgnoreCase)))
-        {
-            return PosterResult.Unchanged;
         }
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -545,7 +558,7 @@ public sealed partial class PosterService : IDisposable
                 var savedBytes = await File.ReadAllBytesAsync(savedPath, cancellationToken).ConfigureAwait(false);
                 var posterHash = Convert.ToHexString(SHA256.HashData(savedBytes));
                 Pins.MarkMade(version.Id, savedBytes);
-                Applied.Set(version.Id, new AppliedEntry(signature, posterHash));
+                Applied.Set(version.Id, new AppliedEntry(signature, posterHash, baseSignature, sourceFingerprint, badgeImageKeys, badgeImageStamp));
             }
 
             return PosterResult.Updated;
