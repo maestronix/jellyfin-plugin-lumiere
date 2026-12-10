@@ -329,14 +329,21 @@ public sealed partial class PosterService : IDisposable
             var bytes = File.ReadAllBytes(path);
             if (config.EnableQualityTags && quality is { HasAnything: true })
             {
-                bytes = QualityBadgeRenderer.ApplyBadge(
-                    bytes,
-                    quality,
-                    null,
-                    config.BadgeStyle,
-                    LanguageLine.For(quality, config),
-                    config.TintBadgeImages,
-                    config.AdaptiveShade);
+                try
+                {
+                    bytes = QualityBadgeRenderer.ApplyBadge(
+                        bytes,
+                        quality,
+                        null,
+                        config.BadgeStyle,
+                        LanguageLine.For(quality, config),
+                        config.TintBadgeImages,
+                        config.AdaptiveShade);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Lumière: couldn't draw quality badges on the existing poster for {Name}; using it without badges", item.Name);
+                }
             }
 
             _logger.LogInformation(
