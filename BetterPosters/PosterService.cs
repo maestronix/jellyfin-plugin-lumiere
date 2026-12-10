@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,6 +23,9 @@ using MediaBrowser.Controller.Persistence;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Processing;
 
 namespace BetterPosters;
 
@@ -67,7 +71,7 @@ public sealed partial class PosterService : IDisposable
     private readonly StudioPosterBuilder _studio;
     // three titles at a time: posters are mostly downloading, so this is ~3x faster without loading the server
     private readonly SemaphoreSlim _gate = new(3, 3);
-    private static readonly JsonStore<Guid, string> Applied = new("applied.json");
+    private static readonly JsonStore<Guid, AppliedEntry> Applied = new("applied.json");
     private readonly object _coverageLock = new();
     private (int Done, int Total)? _coverage;
     private DateTime _coverageAt;
@@ -321,6 +325,43 @@ public sealed partial class PosterService : IDisposable
         _ => item.Name
     };
 
+    private static byte[] OptimizePoster(byte[] bytes, PluginConfiguration config)
+    {
+        if (!config.EnablePosterOptimization)
+        {
+            return bytes;
+        }
+
+        using var image = Imaging.Load(bytes);
+        var maxWidth = config.EffectivePosterMaxWidth;
+        if (image.Width > maxWidth)
+        {
+            var height = Math.Max(1, (int)Math.Round((double)image.Height * maxWidth / image.Width));
+            image.Mutate(x => x.Resize(new Size(maxWidth, height)));
+        }
+
+        using var output = new MemoryStream();
+        image.SaveAsJpeg(output, new JpegEncoder { Quality = config.EffectivePosterJpegQuality });
+        return output.ToArray();
+    }
+
+    private static string? CurrentPosterHash(BaseItem item)
+    {
+        if (!item.HasImage(ImageType.Primary, 0))
+        {
+            return null;
+        }
+
+        var path = item.GetImagePath(ImageType.Primary, 0);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            return null;
+        }
+
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
     // the badge style only joins the key when it isn't Flat, so existing posters aren't redone after the update
     private static string StyleKey(PluginConfiguration c) => (c.Style == PosterStyle.Studio
         ? string.Join(',', "studio5", c.StudioTopTag, c.StudioLogo, c.StudioFade, c.StudioShowYear, c.EnableGenre, c.EnableRating, c.EnableAgeRating, c.Language)
@@ -377,8 +418,18 @@ public sealed partial class PosterService : IDisposable
             signature += "|lang:" + (LanguageLine.For(quality, config)?.Key ?? "none");
         }
 
+        if (config.EnablePosterOptimization)
+        {
+            signature += "|poster-jpeg:" + config.EffectivePosterMaxWidth.ToString(CultureInfo.InvariantCulture)
+                + ":" + config.EffectivePosterJpegQuality.ToString(CultureInfo.InvariantCulture);
+        }
+
         var versions = Versions(item);
-        if (!force && versions.All(v => Applied.TryGet(v.Id, out var had) && had == signature && v.HasImage(ImageType.Primary, 0)))
+        if (!force && versions.All(v =>
+            Applied.TryGet(v.Id, out var had)
+            && had.Signature == signature
+            && had.PosterHash is { Length: 64 } savedHash
+            && string.Equals(CurrentPosterHash(v), savedHash, StringComparison.OrdinalIgnoreCase)))
         {
             return PosterResult.Unchanged;
         }
@@ -409,14 +460,24 @@ public sealed partial class PosterService : IDisposable
                 return PosterResult.Failed;
             }
 
+            var finalBytes = OptimizePoster(bytes, config);
             foreach (var version in versions)
             {
                 KeepOriginal(version);
-                using var stream = new MemoryStream(bytes);
+                using var stream = new MemoryStream(finalBytes);
                 await _providerManager.SaveImage(version, stream, "image/jpeg", ImageType.Primary, null, cancellationToken).ConfigureAwait(false);
                 await version.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
-                Applied.Set(version.Id, signature);
-                Pins.MarkMade(version.Id, bytes);
+
+                var savedPath = version.GetImagePath(ImageType.Primary, 0);
+                if (string.IsNullOrWhiteSpace(savedPath) || !File.Exists(savedPath))
+                {
+                    throw new IOException("Jellyfin saved the poster but its final image file could not be read.");
+                }
+
+                var savedBytes = await File.ReadAllBytesAsync(savedPath, cancellationToken).ConfigureAwait(false);
+                var posterHash = Convert.ToHexString(SHA256.HashData(savedBytes));
+                Pins.MarkMade(version.Id, savedBytes);
+                Applied.Set(version.Id, new AppliedEntry(signature, posterHash));
             }
 
             return PosterResult.Updated;
