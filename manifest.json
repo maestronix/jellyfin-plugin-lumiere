@@ -6,8 +6,16 @@
         "overview": "Studio posters with quality badges from your own files",
         "owner": "ushereats",
         "category": "MoviesAndShows",
-        "imageUrl": "https://raw.githubusercontent.com/ushereats/jellyfin-plugin-lumiere/main/Assets/Catalog.png",
+        "imageUrl": "https://raw.githubusercontent.com/maestronix/jellyfin-plugin-lumiere/main/Assets/Catalog.png",
         "versions": [
+            {
+                "version": "1.2.2.0",
+                "changelog": "\n### Added\n- Integrated poster optimization: Lumi\u00e8re saves generated and downloaded posters as JPEG, caps width (default 900 px) without upscaling, and exposes quality settings.\n- SHA-256 tracking of final saved poster files in `applied.json`; externally replaced posters are regenerated on the next regular run. Legacy signature-only entries migrate automatically.\n- When neither TMDb nor btttr.cc has a poster, use the existing Jellyfin poster as the source for quality badges and optimization; use the saved pre-Lumi\u00e8re original on later runs to prevent stacking badges.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/maestronix/jellyfin-plugin-lumiere/releases/download/1.2.2/lumiere_1.2.2.0.zip",
+                "checksum": "5c92694a5e2cccb6c80242bee8a72cff",
+                "timestamp": "2026-12-10T14:06:38Z"
+            },
             {
                 "version": "1.1.84.0",
                 "changelog": "\n### Added\n- **Pick a poster** (new section in the settings): search any movie, show, season or collection, see every poster TMDb has for it, preview it with your style and badges, and keep it. It goes on straight away and stays through every run. **Use my Jellyfin poster** keeps a poster you picked in Jellyfin (\u22ef \u2192 Edit images) with the badges on top, and **Back to automatic** undoes it. Titles with a picked poster are listed in the section.\n\n### Changed\n- **Episode thumbnails are much faster on a first run:** one TMDb call per season instead of one per episode.\n- **Safer image handling:** Lumi\u00e8re now only decodes JPEG, PNG and WebP (anything else is refused before it's read), never parses image metadata (ICC / EXIF), and refuses images over 100 megapixels. This shuts out the known ImageSharp issues, which are in TIFF, GIF, EXR and ICC handling. ImageSharp stays on 3.1.11 because 3.2 needs a paid license key to build.\n- Saved state (what each title got, picked posters) is written the same safe way everywhere: batched a few seconds after changes, swapped in whole so a crash never leaves half a file, and flushed when Jellyfin shuts down.\n- Code cleanup: the three biggest files are split by job, with no change to how posters look (all 110 preview renders are pixel-identical to the previous release).",
@@ -39,14 +47,6 @@
                 "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.75/lumiere_1.1.75.0.zip",
                 "checksum": "1e9b2b2e000e95fd5a1353adc55ecd30",
                 "timestamp": "2026-12-07T06:52:34Z"
-            },
-            {
-                "version": "1.1.73.0",
-                "changelog": "\n### Changed\n- **Shade on bright posters** now looks like a streaming app: a soft fade from the top edge, darkest at the very top and gone just under the badges, across the whole width. No more dark blob behind the badges. It still only appears on bright tops, as strong as needed.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.73/lumiere_1.1.73.0.zip",
-                "checksum": "d7374106fcf594c6433d8b36f9563054",
-                "timestamp": "2026-12-06T01:02:59Z"
             }
         ]
     }
