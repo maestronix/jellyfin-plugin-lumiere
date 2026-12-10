@@ -274,7 +274,7 @@ public sealed partial class PosterService : IDisposable
                 var studio = await _studio.BuildAsync(item, config.EnableQualityTags ? quality : null, config, cancellationToken, miss, pin).ConfigureAwait(false);
                 if (studio is not null)
                 {
-                    return (HttpStatusCode.OK, studio);
+                    return (HttpStatusCode.OK, OptimizePoster(studio, config));
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -298,7 +298,7 @@ public sealed partial class PosterService : IDisposable
             miss?.Set(why is null ? "btttr.cc has no poster for it" : why + ", and btttr.cc has no poster either");
         }
 
-        return result;
+        return result.Bytes is null ? result : (result.Status, OptimizePoster(result.Bytes, config));
     }
 
     // everything in the settings that changes how a studio poster looks
@@ -358,8 +358,15 @@ public sealed partial class PosterService : IDisposable
             return null;
         }
 
-        using var stream = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(stream));
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return Convert.ToHexString(SHA256.HashData(stream));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     // the badge style only joins the key when it isn't Flat, so existing posters aren't redone after the update
@@ -460,11 +467,10 @@ public sealed partial class PosterService : IDisposable
                 return PosterResult.Failed;
             }
 
-            var finalBytes = OptimizePoster(bytes, config);
             foreach (var version in versions)
             {
                 KeepOriginal(version);
-                using var stream = new MemoryStream(finalBytes);
+                using var stream = new MemoryStream(bytes);
                 await _providerManager.SaveImage(version, stream, "image/jpeg", ImageType.Primary, null, cancellationToken).ConfigureAwait(false);
                 await version.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
 
@@ -595,7 +601,7 @@ public sealed partial class PosterService : IDisposable
             var studio = await _studio.BuildAsync(item, quality, settings, cancellationToken, null, pin).ConfigureAwait(false);
             if (studio is not null)
             {
-                return studio;
+                return OptimizePoster(studio, settings);
             }
         }
 
@@ -605,7 +611,7 @@ public sealed partial class PosterService : IDisposable
         }
 
         var (_, bytes) = await DownloadAsync(BetterPosterUrlBuilder.Build(imdbId, settings), quality, cancellationToken, settings).ConfigureAwait(false);
-        return bytes;
+        return bytes is null ? null : OptimizePoster(bytes, settings);
     }
 
     /// <summary>
