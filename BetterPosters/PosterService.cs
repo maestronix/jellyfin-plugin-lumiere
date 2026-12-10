@@ -325,7 +325,7 @@ public sealed partial class PosterService : IDisposable
         _ => item.Name
     };
 
-    private static byte[] OptimizePoster(byte[] bytes, PluginConfiguration config)
+    internal static byte[] OptimizePoster(byte[] bytes, PluginConfiguration config)
     {
         if (!config.EnablePosterOptimization)
         {
