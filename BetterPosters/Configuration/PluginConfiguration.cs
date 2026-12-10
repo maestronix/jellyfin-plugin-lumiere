@@ -434,6 +434,21 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public PosterLanguage Language { get; set; }
 
+    /// <summary>Gets or sets whether posters are optimized as JPEGs when Lumière saves them.</summary>
+    public bool EnablePosterOptimization { get; set; } = true;
+
+    /// <summary>Gets or sets the maximum poster width in pixels (values below 1 use 900).</summary>
+    public int PosterMaxWidth { get; set; } = 900;
+
+    /// <summary>Gets or sets the JPEG quality from 1 to 100 (invalid values use 85).</summary>
+    public int PosterJpegQuality { get; set; } = 85;
+
+    /// <summary>Gets a validated maximum poster width.</summary>
+    public int EffectivePosterMaxWidth => PosterMaxWidth >= 1 ? PosterMaxWidth : 900;
+
+    /// <summary>Gets a validated JPEG quality.</summary>
+    public int EffectivePosterJpegQuality => PosterJpegQuality is >= 1 and <= 100 ? PosterJpegQuality : 85;
+
     /// <summary>
     /// Gets or sets a value indicating whether every movie/show library gets Better Posters
     /// (off: only libraries with "Better Posters" ticked as an image fetcher).
