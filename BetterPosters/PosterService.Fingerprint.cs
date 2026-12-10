@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -23,7 +24,7 @@ public sealed partial class PosterService
     /// </summary>
     /// <param name="item">The movie, show, season, or collection.</param>
     /// <returns>A stable fingerprint, or null when the source files cannot be inspected reliably.</returns>
-    private string? SourceFingerprint(BaseItem item)
+    private string? SourceFingerprint(BaseItem item, IReadOnlyList<BaseItem> versions)
     {
         ArgumentNullException.ThrowIfNull(item);
 
@@ -37,7 +38,7 @@ public sealed partial class PosterService
                 Recursive = true,
                 IsVirtualItem = false
             }).OrderByDescending(e => e.DateCreated).Take(30).ToList(),
-            _ => Versions(item).ToList()
+            _ => versions.ToList()
         };
 
         var builder = new StringBuilder();
