@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Integrated poster optimization: Lumière saves generated and downloaded posters as JPEG, caps width (default 900 px) without upscaling, and exposes quality settings.
+- SHA-256 tracking of final saved poster files in `applied.json`; externally replaced posters are regenerated on the next regular run. Legacy signature-only entries migrate automatically.
+
 ## [1.1.84] - 2026-12-09
 
 ### Added
