@@ -1,19 +1,61 @@
 name: Build, test and release
 
-# Every push to main: build, unit tests, badge previews on real btttr.cc posters, a real Jellyfin 12 test
-# (install, scan, run the poster task, look at the posters), then a release + manifest.json update, then a
-# check that Jellyfin installs that release from the plugin repository like a user would.
+# Pushes to main: build, test, run a real Jellyfin install check, then publish a release + manifest.
+# Pull requests: run tests and packaging in parallel, then install the resulting ZIP into a real Jellyfin.
 on:
   push:
     branches: [main, "dev/**"]
     paths-ignore: ["manifest.json", "**.md", "ci/**", ".github/**"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  # PR validation: unit tests and packaging are independent and run in parallel.
+  pr-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Prepare real poster samples for badge previews
+        run: |
+          mkdir -p previews/in previews/out
+          for id in tt0111161 tt1375666 tt0903747 tt0816692; do
+            curl -fsSL "https://btttr.cc/poster/imdb/poster-default/$id.jpg" -o "previews/in/$id.jpg" || true
+            curl -fsSL "https://btttr.cc/poster/imdb/poster-default/$id.jpg?tag=none" -o "previews/in/$id-plain.jpg" || true
+            curl -fsSL "https://btttr.cc/poster-n/imdb/poster-default/$id.jpg?tag=none" -o "previews/in/$id-bare.jpg" || true
+          done
+          for id in tt5555260 tt0212338; do
+            curl -fsSL "https://btttr.cc/poster/imdb/poster-default/$id.jpg?lang=fr" -o "previews/in/fr-$id.jpg" || true
+            curl -fsSL "https://btttr.cc/poster/imdb/poster-default/$id.jpg?lang=fr&tag=none" -o "previews/in/fr-$id-plain.jpg" || true
+          done
+          mkdir -p previews/ref
+          for id in tt0111161 tt14583706 tt0903747; do
+            curl -fsSL "https://btttr.cc/poster-q/imdb/poster-default/$id.jpg" -o "previews/ref/$id-btttr-q.jpg" || true
+          done
+          ls -la previews/in previews/ref
+      - name: Run unit tests
+        env:
+          BP_PREVIEW_IN: ${{ github.workspace }}/previews/in
+          BP_PREVIEW_OUT: ${{ github.workspace }}/previews/out
+        run: dotnet test BetterPosters.sln -c Release
+      - name: Upload badge previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-badge-previews
+          path: previews/out/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  pr-package:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.v.outputs.version }}
@@ -23,7 +65,56 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - id: v
-        run: echo "version=1.1.${{ github.run_number }}.0" >> "$GITHUB_OUTPUT"
+        run: echo "version=1.2.${{ github.run_number }}.0" >> "$GITHUB_OUTPUT"
+      - name: Publish plugin
+        run: |
+          V=${{ steps.v.outputs.version }}
+          dotnet publish BetterPosters/BetterPosters.csproj -c Release -o publish -p:Version=$V -p:AssemblyVersion=$V -p:FileVersion=$V
+          mkdir -p dist
+          (cd publish && zip -q ../dist/lumiere_$V.zip BetterPosters.dll SixLabors.*.dll)
+          unzip -l dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pr-plugin
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  pr-jellyfin-install:
+    if: github.event_name == 'pull_request'
+    needs: pr-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pr-plugin
+          path: dist
+      - name: Install ZIP into a real Jellyfin 12 instance and exercise the plugin
+        run: bash ci/jellyfin-test.sh zip "dist/lumiere_${{ needs.pr-package.outputs.version }}.zip" previews/jellyfin
+      - name: Upload Jellyfin integration results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-jellyfin-results
+          path: previews/jellyfin/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Existing push/release pipeline. It remains separate from PR validation.
+  build:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - id: v
+        run: echo "version=1.2.${{ github.run_number }}.0" >> "$GITHUB_OUTPUT"
       - name: Real posters to preview the badges on
         run: |
           mkdir -p previews/in previews/out
@@ -32,12 +123,10 @@ jobs:
             curl -fsSL "https://btttr.cc/poster/imdb/poster-default/$id.jpg?tag=none" -o "previews/in/$id-plain.jpg" || true
             curl -fsSL "https://btttr.cc/poster-n/imdb/poster-default/$id.jpg?tag=none" -o "previews/in/$id-bare.jpg" || true
           done
-          # French trend tags ("À Binger"...) on posters that had badges in the wrong place (issues #4, #5)
           for id in tt5555260 tt0212338; do
             curl -fsSL "https://btttr.cc/poster/imdb/poster-default/$id.jpg?lang=fr" -o "previews/in/fr-$id.jpg" || true
             curl -fsSL "https://btttr.cc/poster/imdb/poster-default/$id.jpg?lang=fr&tag=none" -o "previews/in/fr-$id-plain.jpg" || true
           done
-          # btttr.cc's own quality badge, to compare the resolution chip with
           mkdir -p previews/ref
           for id in tt0111161 tt14583706 tt0903747; do
             curl -fsSL "https://btttr.cc/poster-q/imdb/poster-default/$id.jpg" -o "previews/ref/$id-btttr-q.jpg" || true
@@ -73,7 +162,7 @@ jobs:
 
   release:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -94,9 +183,8 @@ jobs:
           python3 ci/manifest.py "$V" "$ZIP" "https://github.com/${{ github.repository }}/releases/download/$TAG/$(basename $ZIP)" "$NOTES"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # the notes just released get their own version heading, so the next release only lists what's new
           python3 - "$TAG" <<'PY'
-          import datetime, re, sys
+          import datetime, sys
           c = open("CHANGELOG.md").read()
           head = "## [Unreleased]"
           if head in c:
@@ -113,9 +201,8 @@ jobs:
           git commit -m "manifest: $V [skip ci]" && git pull --rebase -q origin main && git push origin HEAD:main
 
   install-check:
-    # main: right after the release; dev branches: against the release already in the manifest
     needs: [build, release]
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    if: ${{ github.event_name != 'pull_request' && !cancelled() && needs.build.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,6 +23,9 @@ using MediaBrowser.Controller.Persistence;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Processing;
 
 namespace BetterPosters;
 
@@ -67,7 +71,7 @@ public sealed partial class PosterService : IDisposable
     private readonly StudioPosterBuilder _studio;
     // three titles at a time: posters are mostly downloading, so this is ~3x faster without loading the server
     private readonly SemaphoreSlim _gate = new(3, 3);
-    private static readonly JsonStore<Guid, string> Applied = new("applied.json");
+    private static readonly JsonStore<Guid, AppliedEntry> Applied = new("applied.json");
     private readonly object _coverageLock = new();
     private (int Done, int Total)? _coverage;
     private DateTime _coverageAt;
@@ -270,7 +274,7 @@ public sealed partial class PosterService : IDisposable
                 var studio = await _studio.BuildAsync(item, config.EnableQualityTags ? quality : null, config, cancellationToken, miss, pin).ConfigureAwait(false);
                 if (studio is not null)
                 {
-                    return (HttpStatusCode.OK, studio);
+                    return (HttpStatusCode.OK, OptimizePoster(studio, config));
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -281,8 +285,8 @@ public sealed partial class PosterService : IDisposable
 
         if (string.IsNullOrEmpty(btttrUrl))
         {
-            miss?.Set("no studio poster, and seasons / collections have no btttr.cc poster to fall back to");
-            return (HttpStatusCode.NotFound, null);   // seasons / collections: no btttr.cc poster to fall back to
+            miss?.Set("no studio poster or btttr.cc URL");
+            return MakeFromExistingPoster(item, quality, config, miss);
         }
 
         var result = await DownloadAsync(btttrUrl, quality, cancellationToken).ConfigureAwait(false);
@@ -292,9 +296,71 @@ public sealed partial class PosterService : IDisposable
             var why = miss?.Why;
             miss?.Clear();
             miss?.Set(why is null ? "btttr.cc has no poster for it" : why + ", and btttr.cc has no poster either");
+            return MakeFromExistingPoster(item, quality, config, miss);
         }
 
-        return result;
+        return result.Bytes is null ? result : (result.Status, OptimizePoster(result.Bytes, config));
+    }
+
+    /// <summary>
+    /// Uses the title's existing Jellyfin poster when neither TMDb nor btttr.cc has a replacement.
+    /// If Lumière has already replaced the poster, use the saved pre-Lumière original instead of stacking badges
+    /// onto a poster Lumière made on an earlier run.
+    /// </summary>
+    private (HttpStatusCode Status, byte[]? Bytes) MakeFromExistingPoster(
+        BaseItem item,
+        QualityInfo? quality,
+        PluginConfiguration config,
+        MissReason? miss)
+    {
+        var alreadyApplied = Applied.Contains(item.Id);
+        var originalPath = Originals.Get(item.Id);
+        var useOriginal = originalPath is not null;
+        string? path = originalPath ?? (alreadyApplied
+            ? null
+            : item.HasImage(ImageType.Primary, 0) ? item.GetImagePath(ImageType.Primary, 0) : null);
+
+        if (string.IsNullOrWhiteSpace(path) || path.StartsWith("http", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+        {
+            miss?.Set("no usable existing Jellyfin poster to use as fallback");
+            return (HttpStatusCode.NotFound, null);
+        }
+
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+            if (config.EnableQualityTags && quality is { HasAnything: true })
+            {
+                try
+                {
+                    bytes = QualityBadgeRenderer.ApplyBadge(
+                        bytes,
+                        quality,
+                        null,
+                        config.BadgeStyle,
+                        LanguageLine.For(quality, config),
+                        config.TintBadgeImages,
+                        config.AdaptiveShade);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Lumière: couldn't draw quality badges on the existing poster for {Name}; using it without badges", item.Name);
+                }
+            }
+
+            _logger.LogInformation(
+                "Lumière: using the existing {Source} poster for {Name}; no TMDb or btttr.cc poster was available",
+                useOriginal ? "original" : "Jellyfin",
+                item.Name);
+
+            return (HttpStatusCode.OK, OptimizePoster(bytes, config));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ImageFormatException or UnknownImageFormatException or InvalidImageContentException)
+        {
+            _logger.LogWarning(ex, "Lumière: couldn't use the existing Jellyfin poster for {Name}", item.Name);
+            miss?.Set("the existing Jellyfin poster could not be read");
+            return (HttpStatusCode.NotFound, null);
+        }
     }
 
     // everything in the settings that changes how a studio poster looks
@@ -320,6 +386,50 @@ public sealed partial class PosterService : IDisposable
         _ when item.ProductionYear is { } y => item.Name + " (" + y.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")",
         _ => item.Name
     };
+
+    internal static byte[] OptimizePoster(byte[] bytes, PluginConfiguration config)
+    {
+        if (!config.EnablePosterOptimization)
+        {
+            return bytes;
+        }
+
+        using var image = Imaging.Load(bytes);
+        var maxWidth = config.EffectivePosterMaxWidth;
+        if (image.Width > maxWidth)
+        {
+            var height = Math.Max(1, (int)Math.Round((double)image.Height * maxWidth / image.Width));
+            image.Mutate(x => x.Resize(new SixLabors.ImageSharp.Size(maxWidth, height)));
+        }
+
+        using var output = new MemoryStream();
+        image.SaveAsJpeg(output, new JpegEncoder { Quality = config.EffectivePosterJpegQuality });
+        return output.ToArray();
+    }
+
+    private static string? CurrentPosterHash(BaseItem item)
+    {
+        if (!item.HasImage(ImageType.Primary, 0))
+        {
+            return null;
+        }
+
+        var path = item.GetImagePath(ImageType.Primary, 0);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return Convert.ToHexString(SHA256.HashData(stream));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     // the badge style only joins the key when it isn't Flat, so existing posters aren't redone after the update
     private static string StyleKey(PluginConfiguration c) => (c.Style == PosterStyle.Studio
@@ -377,8 +487,18 @@ public sealed partial class PosterService : IDisposable
             signature += "|lang:" + (LanguageLine.For(quality, config)?.Key ?? "none");
         }
 
+        if (config.EnablePosterOptimization)
+        {
+            signature += "|poster-jpeg:" + config.EffectivePosterMaxWidth.ToString(CultureInfo.InvariantCulture)
+                + ":" + config.EffectivePosterJpegQuality.ToString(CultureInfo.InvariantCulture);
+        }
+
         var versions = Versions(item);
-        if (!force && versions.All(v => Applied.TryGet(v.Id, out var had) && had == signature && v.HasImage(ImageType.Primary, 0)))
+        if (!force && versions.All(v =>
+            Applied.TryGet(v.Id, out var had)
+            && had.Signature == signature
+            && had.PosterHash is { Length: 64 } savedHash
+            && string.Equals(CurrentPosterHash(v), savedHash, StringComparison.OrdinalIgnoreCase)))
         {
             return PosterResult.Unchanged;
         }
@@ -415,8 +535,17 @@ public sealed partial class PosterService : IDisposable
                 using var stream = new MemoryStream(bytes);
                 await _providerManager.SaveImage(version, stream, "image/jpeg", ImageType.Primary, null, cancellationToken).ConfigureAwait(false);
                 await version.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
-                Applied.Set(version.Id, signature);
-                Pins.MarkMade(version.Id, bytes);
+
+                var savedPath = version.GetImagePath(ImageType.Primary, 0);
+                if (string.IsNullOrWhiteSpace(savedPath) || !File.Exists(savedPath))
+                {
+                    throw new IOException("Jellyfin saved the poster but its final image file could not be read.");
+                }
+
+                var savedBytes = await File.ReadAllBytesAsync(savedPath, cancellationToken).ConfigureAwait(false);
+                var posterHash = Convert.ToHexString(SHA256.HashData(savedBytes));
+                Pins.MarkMade(version.Id, savedBytes);
+                Applied.Set(version.Id, new AppliedEntry(signature, posterHash));
             }
 
             return PosterResult.Updated;
@@ -534,7 +663,7 @@ public sealed partial class PosterService : IDisposable
             var studio = await _studio.BuildAsync(item, quality, settings, cancellationToken, null, pin).ConfigureAwait(false);
             if (studio is not null)
             {
-                return studio;
+                return OptimizePoster(studio, settings);
             }
         }
 
@@ -544,7 +673,7 @@ public sealed partial class PosterService : IDisposable
         }
 
         var (_, bytes) = await DownloadAsync(BetterPosterUrlBuilder.Build(imdbId, settings), quality, cancellationToken, settings).ConfigureAwait(false);
-        return bytes;
+        return bytes is null ? null : OptimizePoster(bytes, settings);
     }
 
     /// <summary>
