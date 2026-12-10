@@ -337,7 +337,7 @@ public sealed partial class PosterService : IDisposable
         if (image.Width > maxWidth)
         {
             var height = Math.Max(1, (int)Math.Round((double)image.Height * maxWidth / image.Width));
-            image.Mutate(x => x.Resize(new Size(maxWidth, height)));
+            image.Mutate(x => x.Resize(new SixLabors.ImageSharp.Size(maxWidth, height)));
         }
 
         using var output = new MemoryStream();
