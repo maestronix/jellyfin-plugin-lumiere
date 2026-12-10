@@ -500,12 +500,15 @@ public sealed partial class PosterService : IDisposable
         string? badgeImageStamp = null;
         if (config.EnableQualityTags && quality is not null)
         {
+            // Remember every badge key used, including built-in ones: uploading a custom replacement later
+            // must invalidate this poster even when no custom image existed during the previous run.
+            badgeImageKeys = string.Join(',', QualityBadgeRenderer.BadgeKeys(quality));
+            badgeImageStamp = BadgeImages.StampForKeys(badgeImageKeys);
+
             // uploaded badge images this poster uses: new artwork redoes just those posters
             var custom = QualityBadgeRenderer.BadgeKeys(quality).Select(k => BadgeImages.Stamp(k) is { } t ? k + "@" + t : null).Where(x => x is not null).ToList();
             if (custom.Count > 0)
             {
-                badgeImageKeys = string.Join(',', custom.Select(x => x!.Split('@')[0]));
-                badgeImageStamp = BadgeImages.StampForKeys(badgeImageKeys);
                 signature += "|img:" + string.Join(',', custom) + (config.TintBadgeImages ? "|tint" : string.Empty);
             }
         }
