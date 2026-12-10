@@ -16,7 +16,7 @@ public class AppliedEntryTests
         var entries = JsonSerializer.Deserialize<Dictionary<Guid, AppliedEntry>>(json);
 
         Assert.NotNull(entries);
-        var entry = Assert.Contains(Guid.Parse("00000000-0000-0000-0000-000000000001"), entries);
+        var entry = entries[Guid.Parse("00000000-0000-0000-0000-000000000001")];
         Assert.Equal("old-signature", entry.Signature);
         Assert.Null(entry.PosterHash);
     }
