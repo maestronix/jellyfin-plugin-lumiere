@@ -1,0 +1,9 @@
+total 4000
+drwxr-xr-x 2 jellyfin jellyfin    4096 Dec 11 05:37 .
+drwxr-xr-x 5 runner   root        4096 Dec 11 05:37 ..
+-rw-r--r-- 1 jellyfin jellyfin 1171698 Dec 11 05:37 Inception (2010).mkv
+-rw-r--r-- 1 jellyfin jellyfin 1356334 Dec 11 05:37 backdrop.jpg
+-rw-r--r-- 1 jellyfin jellyfin  314303 Dec 11 05:37 folder.jpg
+-rw-r--r-- 1 jellyfin jellyfin 1170361 Dec 11 05:37 landscape.jpg
+-rw-r--r-- 1 jellyfin jellyfin   54212 Dec 11 05:37 logo.png
+-rw-r--r-- 1 jellyfin jellyfin    7622 Dec 11 05:37 movie.nfo
