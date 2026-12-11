@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/maestronix/jellyfin-plugin-lumiere/main/Assets/Catalog.png",
         "versions": [
             {
+                "version": "1.2.4.0",
+                "changelog": "Maintenance build.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/maestronix/jellyfin-plugin-lumiere/releases/download/1.2.4/lumiere_1.2.4.0.zip",
+                "checksum": "30513d4e339db5c8ddd00b82d4e44344",
+                "timestamp": "2026-12-11T05:38:32Z"
+            },
+            {
                 "version": "1.2.2.0",
                 "changelog": "\n### Added\n- Integrated poster optimization: Lumi\u00e8re saves generated and downloaded posters as JPEG, caps width (default 900 px) without upscaling, and exposes quality settings.\n- SHA-256 tracking of final saved poster files in `applied.json`; externally replaced posters are regenerated on the next regular run. Legacy signature-only entries migrate automatically.\n- When neither TMDb nor btttr.cc has a poster, use the existing Jellyfin poster as the source for quality badges and optimization; use the saved pre-Lumi\u00e8re original on later runs to prevent stacking badges.",
                 "targetAbi": "12.0.0.0",
@@ -39,14 +47,6 @@
                 "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.77/lumiere_1.1.77.0.zip",
                 "checksum": "a7e94bfa821c8faf968bc75b85a709bb",
                 "timestamp": "2026-12-07T08:05:06Z"
-            },
-            {
-                "version": "1.1.75.0",
-                "changelog": "\n### Added\n- **Prefer my Jellyfin logo** (Look): uses the logo picked for a title in Jellyfin (Edit images \u2192 Logo) before TMDb's. TMDb can't tell regional logos apart (France / Qu\u00e9bec, Spain / Latin America), so this lets you pick the right one. Thanks @kampirrin22 and @Nihimia for #10!\n- **Large posters (2000 \u00d7 3000)** (Look, Studio style): sharper posters for 4K TVs. Suggested by @mathieuletyrant in #11.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/ushereats/jellyfin-plugin-lumiere/releases/download/1.1.75/lumiere_1.1.75.0.zip",
-                "checksum": "1e9b2b2e000e95fd5a1353adc55ecd30",
-                "timestamp": "2026-12-07T06:52:34Z"
             }
         ]
     }
